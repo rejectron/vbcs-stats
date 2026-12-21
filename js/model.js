@@ -1,0 +1,279 @@
+/* VBCS Stats — domain model. Pure functions only: no DOM, no storage.
+ *
+ * Everything shown in the app (score, who serves, rotation, statistics) is
+ * derived by replaying a set's event list, so undoing or editing an event can
+ * never leave the match in an inconsistent state.
+ *
+ * Court coordinates are stored in metres in a canonical frame where OUR team
+ * is always on the left: x 0..18 (net at x = 9), y 0..9. Points outside the
+ * court (balls landing out) simply fall outside those ranges. The view flips
+ * the picture when we change ends; stored data never changes.
+ */
+
+export const SCHEMA = 1;
+export const APP_ID = 'vbcs-stats';
+
+export const uid = () =>
+  globalThis.crypto?.randomUUID?.() ??
+  'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+
+/* ───────────── Event catalogue ─────────────
+ * actor  : whose action it is ('us' | 'them')
+ * winner : who gets the point (null = ball stayed in play, an optional extra)
+ * group  : 'pts' (point earned), 'err' (fault), 'extra' (no point)
+ * player : 'server' (our server, known from the rotation), 'pick' (ask), null
+ * loc    : can be placed on the court
+ * mark   : symbol drawn on the court, as on the paper sheet
+ * ink    : which team's colour the mark is drawn in
+ */
+export const TYPES = {
+  // our actions
+  ace:        { actor: 'us', winner: 'us',   group: 'pts', player: 'server', loc: true,  mark: 'S', ring: true, ink: 'us' },
+  kill:       { actor: 'us', winner: 'us',   group: 'pts', player: 'pick',   loc: true,  mark: 'arrow', ink: 'us' },
+  tip:        { actor: 'us', winner: 'us',   group: 'pts', player: 'pick',   loc: true,  mark: 'F', ink: 'us' },
+  block:      { actor: 'us', winner: 'us',   group: 'pts', player: 'pick',   loc: true,  mark: 'B', ring: true, ink: 'us' },
+  serve_err:  { actor: 'us', winner: 'them', group: 'err', player: 'server', loc: true,  mark: 'X', ink: 'us' },
+  rec_err:    { actor: 'us', winner: 'them', group: 'err', player: 'pick',   loc: true,  mark: 'S', ring: true, ink: 'them' }, // = opponent ace
+  att_err:    { actor: 'us', winner: 'them', group: 'err', player: 'pick',   loc: true,  mark: 'X', ink: 'us' },
+  direct_err: { actor: 'us', winner: 'them', group: 'err', player: 'pick',   loc: false, ink: 'us' },
+  block_err:  { actor: 'us', winner: 'them', group: 'err', player: 'pick',   loc: false, ink: 'us' },
+  // opponent actions
+  opp_kill:       { actor: 'them', winner: 'them', group: 'pts', player: null,   loc: true,  mark: 'arrow', ink: 'them' },
+  opp_tip:        { actor: 'them', winner: 'them', group: 'pts', player: null,   loc: true,  mark: 'F', ink: 'them' },
+  opp_block:      { actor: 'them', winner: 'them', group: 'pts', player: 'pick', loc: true,  mark: 'B', ring: true, ink: 'them' }, // player = our blocked attacker
+  opp_serve_err:  { actor: 'them', winner: 'us',   group: 'err', player: null,   loc: true,  mark: 'X', ink: 'them' },
+  opp_att_err:    { actor: 'them', winner: 'us',   group: 'err', player: null,   loc: true,  mark: 'X', ink: 'them' },
+  opp_direct_err: { actor: 'them', winner: 'us',   group: 'err', player: null,   loc: false, ink: 'them' },
+  // ball stayed in play (optional extras, no point)
+  x_serve:      { actor: 'us',   winner: null, group: 'extra', player: 'server', loc: true, mark: 'S', ink: 'us' },
+  x_attack:     { actor: 'us',   winner: null, group: 'extra', player: 'pick',   loc: true, mark: 'arrow', ink: 'us' },
+  x_opp_serve:  { actor: 'them', winner: null, group: 'extra', player: null,     loc: true, mark: 'S', ink: 'them' },
+  x_opp_attack: { actor: 'them', winner: null, group: 'extra', player: null,     loc: true, mark: 'arrow', ink: 'them' },
+};
+
+export const OUR_POINT_TYPES = ['ace', 'kill', 'tip', 'block'];
+export const OUR_ERROR_TYPES = ['serve_err', 'rec_err', 'att_err', 'direct_err', 'block_err']; // same order as the paper
+export const OPP_POINT_TYPES = ['rec_err', 'opp_kill', 'opp_tip', 'opp_block']; // rec_err doubles as "their ace"
+export const OPP_ERROR_TYPES = ['opp_serve_err', 'opp_att_err', 'opp_direct_err'];
+export const EXTRA_TYPES = ['x_serve', 'x_attack', 'x_opp_serve', 'x_opp_attack'];
+
+/** Non-scoring bookkeeping events. */
+export const META_TYPES = ['sub', 'timeout', 'rotfix', 'servefix', 'sideswitch'];
+
+export const POSITIONS = ['S', 'OH', 'MB', 'OPP', 'L', ''];
+
+/* ───────────── Teams & players ───────────── */
+
+export function newTeam(name = '') {
+  return { id: uid(), name, players: [], updatedAt: Date.now() };
+}
+
+export function newPlayer(number = '', name = '', pos = '') {
+  return { id: uid(), number: String(number), name, pos, active: true };
+}
+
+export function sortPlayers(players) {
+  const n = (p) => (p.number === '' || isNaN(parseInt(p.number, 10)) ? 999 : parseInt(p.number, 10));
+  return [...players].sort((a, b) => n(a) - n(b) || a.name.localeCompare(b.name));
+}
+
+/** Short display name: first name only (or the number when there is no name). */
+export function shortName(p) {
+  if (!p) return '';
+  const first = (p.name || '').trim().split(/\s+/)[0];
+  return first || (p.number !== '' ? '#' + p.number : '?');
+}
+
+export function playerById(match, id) {
+  return (id && match.team.players.find((p) => p.id === id)) || null;
+}
+
+/* ───────────── Matches & sets ───────────── */
+
+export const todayISO = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+export function snapshotTeam(team) {
+  return { id: team.id, name: team.name, players: team.players.map((p) => ({ ...p })) };
+}
+
+export function newMatch(team, { opponent = '', date = todayISO(), place = '', bestOf = 5 } = {}) {
+  const now = Date.now();
+  return {
+    schema: SCHEMA,
+    id: uid(),
+    teamId: team.id,
+    team: snapshotTeam(team), // self-contained, so an exported match carries its roster
+    opponent,
+    date,
+    place,
+    bestOf,
+    pointsSet: 25,
+    pointsTie: 15,
+    sets: [],
+    notes: '',
+    done: false,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+/** lineup: array of 6 player ids, index 0 = position I (server) … index 5 = position VI; or null. */
+export function newSet(match, { lineup = null, liberos = [], ourSide = 'left', firstServe = 'us' } = {}) {
+  return {
+    n: match.sets.length + 1,
+    ourSide,
+    firstServe,
+    lineup: lineup ? [...lineup] : null,
+    liberos: [...liberos],
+    events: [],
+    notes: '',
+    finished: false,
+  };
+}
+
+export function makeEvent(type, fields = {}) {
+  return { id: uid(), t: Date.now(), type, ...fields };
+}
+
+export const rotateFwd = (l) => [...l.slice(1), l[0]];
+export const rotateBack = (l) => [l[5], ...l.slice(0, 5)];
+const other = (side) => (side === 'us' ? 'them' : 'us');
+const flipSide = (s) => (s === 'left' ? 'right' : 'left');
+
+/**
+ * Replays a set and returns its current state.
+ *   us, them      score
+ *   serving       'us' | 'them' (who serves the next rally)
+ *   lineup        current 6 ids (index 0 = position I) or null when no lineup was entered
+ *   rotCount      rotations made since the start of the set
+ *   side          side we are on now ('left' | 'right')
+ *   timeouts      { us, them }
+ *   subs          number of our substitutions
+ *   points        one entry per rally: { ev, us, them (score after), winner,
+ *                 servingBefore, lineupBefore, rotBefore }
+ */
+export function replay(set) {
+  const st = {
+    us: 0,
+    them: 0,
+    serving: set.firstServe || 'us',
+    lineup: set.lineup ? [...set.lineup] : null,
+    rotCount: 0,
+    side: set.ourSide || 'left',
+    timeouts: { us: 0, them: 0 },
+    subs: 0,
+    points: [],
+  };
+  for (const ev of set.events) {
+    const def = TYPES[ev.type];
+    if (def) {
+      if (!def.winner) continue;
+      const before = { servingBefore: st.serving, lineupBefore: st.lineup ? [...st.lineup] : null, rotBefore: st.rotCount };
+      st[def.winner]++;
+      if (def.winner !== st.serving) {
+        st.serving = def.winner;
+        if (def.winner === 'us' && st.lineup) {
+          st.lineup = rotateFwd(st.lineup);
+          st.rotCount++;
+        }
+      }
+      st.points.push({ ev, us: st.us, them: st.them, winner: def.winner, ...before });
+      continue;
+    }
+    switch (ev.type) {
+      case 'sub':
+        if (st.lineup) {
+          const i = st.lineup.indexOf(ev.out);
+          if (i >= 0) st.lineup[i] = ev.in;
+        }
+        st.subs++;
+        break;
+      case 'timeout':
+        st.timeouts[ev.side === 'them' ? 'them' : 'us']++;
+        break;
+      case 'rotfix':
+        if (st.lineup) {
+          st.lineup = ev.dir < 0 ? rotateBack(st.lineup) : rotateFwd(st.lineup);
+          st.rotCount += ev.dir < 0 ? -1 : 1;
+        }
+        break;
+      case 'servefix':
+        st.serving = ev.side === 'them' ? 'them' : 'us';
+        break;
+      case 'sideswitch':
+        st.side = flipSide(st.side);
+        break;
+    }
+  }
+  return st;
+}
+
+export function setTarget(match, n) {
+  return n >= match.bestOf ? match.pointsTie : match.pointsSet;
+}
+
+/** 'us' | 'them' when the score has reached a set win under the rules, else null. */
+export function setWinnerByRules(match, set, st = replay(set)) {
+  const target = setTarget(match, set.n);
+  const hi = Math.max(st.us, st.them);
+  if (hi >= target && Math.abs(st.us - st.them) >= 2) return st.us > st.them ? 'us' : 'them';
+  return null;
+}
+
+/** Sets won so far (only finished sets count) and whether the match is decided. */
+export function matchScore(match) {
+  let us = 0;
+  let them = 0;
+  const sets = [];
+  for (const set of match.sets) {
+    const st = replay(set);
+    sets.push({ n: set.n, us: st.us, them: st.them, finished: !!set.finished });
+    if (!set.finished) continue;
+    if (st.us > st.them) us++;
+    else if (st.them > st.us) them++;
+  }
+  const need = Math.ceil(match.bestOf / 2);
+  const winner = us >= need ? 'us' : them >= need ? 'them' : null;
+  return { us, them, sets, need, winner, decided: !!winner };
+}
+
+export function currentSet(match) {
+  const last = match.sets[match.sets.length - 1];
+  return last && !last.finished ? last : null;
+}
+
+/** Sensible defaults for the next set: change ends, alternate first serve, keep the starting six. */
+export function nextSetDefaults(match) {
+  const prev = match.sets[match.sets.length - 1];
+  if (!prev) return { ourSide: 'left', firstServe: 'us', lineup: null, liberos: [] };
+  const st = replay(prev);
+  return {
+    ourSide: flipSide(st.side),
+    firstServe: other(prev.firstServe || 'us'),
+    lineup: prev.lineup ? [...prev.lineup] : null,
+    liberos: [...(prev.liberos || [])],
+  };
+}
+
+/** Players not on court and not libero, for the bench / substitutions. */
+export function benchPlayers(match, set, st) {
+  const used = new Set([...(st.lineup || []), ...(set.liberos || [])]);
+  return sortPlayers(match.team.players.filter((p) => p.active !== false && !used.has(p.id)));
+}
+
+/** Position (1..6) of the setter on court, or null when there is not exactly one setter. */
+export function setterPosition(match, lineup) {
+  if (!lineup) return null;
+  const idx = lineup
+    .map((id, i) => (playerById(match, id)?.pos === 'S' ? i : -1))
+    .filter((i) => i >= 0);
+  return idx.length === 1 ? idx[0] + 1 : null;
+}
+
+export function touch(obj) {
+  obj.updatedAt = Date.now();
+  return obj;
+}

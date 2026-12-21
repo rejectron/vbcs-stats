@@ -1,0 +1,114 @@
+/* VBCS Stats — bootstrap, router and app shell. */
+import { store } from './store.js';
+import { setLang, t } from './i18n.js';
+import { html, icon, toast } from './ui.js';
+import { registerOffline } from './offline.js';
+
+/* Routes. `rail` = which side-rail entry is highlighted; no rail = full-screen. */
+const ROUTES = [
+  { re: /^\/$/, load: () => import('./screens/home.js'), rail: 'home' },
+  { re: /^\/season$/, load: () => import('./screens/season.js'), rail: 'season' },
+  { re: /^\/team$/, load: () => import('./screens/team.js'), rail: 'team' },
+  { re: /^\/settings$/, load: () => import('./screens/settings.js'), rail: 'settings' },
+  { re: /^\/match\/([^/]+)$/, load: () => import('./screens/matchstats.js'), rail: 'home' },
+  { re: /^\/match\/([^/]+)\/lineup$/, load: () => import('./screens/lineup.js') },
+  { re: /^\/match\/([^/]+)\/live$/, load: () => import('./screens/live.js') },
+  { re: /^\/match\/([^/]+)\/report$/, load: () => import('./screens/report.js') },
+];
+
+const RAIL = [
+  { id: 'home', path: '/', icon: 'list', label: 'nav.matches' },
+  { id: 'season', path: '/season', icon: 'trend', label: 'nav.season' },
+  { id: 'team', path: '/team', icon: 'users', label: 'nav.team' },
+  { id: 'settings', path: '/settings', icon: 'sliders', label: 'nav.settings' },
+];
+
+const appEl = document.getElementById('app');
+let cleanup = null;
+let renderToken = 0;
+
+export function navigate(path, { replace = false } = {}) {
+  const target = '#' + path;
+  if (location.hash === target) return render();
+  if (replace) location.replace(target);
+  else location.hash = target;
+}
+
+const currentPath = () => (location.hash.replace(/^#/, '') || '/').split('?')[0];
+
+async function render() {
+  const token = ++renderToken;
+  const path = currentPath();
+  const route = ROUTES.find((r) => r.re.test(path));
+  if (!route) return navigate('/', { replace: true });
+  const params = path.match(route.re).slice(1).map(decodeURIComponent);
+
+  if (cleanup) {
+    try {
+      cleanup();
+    } catch (e) {
+      console.error(e);
+    }
+    cleanup = null;
+  }
+
+  let mod;
+  try {
+    mod = await route.load();
+  } catch (err) {
+    console.error(err);
+    if (token !== renderToken) return;
+    appEl.innerHTML = html`<div class="empty"><h3>Oups</h3><p>Impossible de charger cet écran. Vérifiez la connexion puis rouvrez l’app.</p>
+      <a class="btn btn-primary" href="#/">${t('nav.matches')}</a></div>`;
+    return;
+  }
+  if (token !== renderToken) return;
+
+  let root;
+  if (route.rail) {
+    appEl.innerHTML = html`
+      <div class="shell">
+        <nav class="rail">
+          <img class="rail-logo" src="icons/club-logo.png" alt="Volleyball Club Sierre" width="64" height="64">
+          ${RAIL.map(
+            (r) => html`<a class="rail-btn ${r.id === route.rail ? 'active' : ''}" href="#${r.path}">${icon(r.icon, 24)}<span>${t(r.label)}</span></a>`
+          )}
+          <div class="rail-spacer"></div>
+        </nav>
+        <main class="page" id="screen"></main>
+      </div>`;
+    root = appEl.querySelector('#screen');
+  } else {
+    appEl.innerHTML = '<div id="screen" class="fullscreen"></div>';
+    root = appEl.querySelector('#screen');
+  }
+
+  const ctx = { params, navigate, refresh: render };
+  try {
+    cleanup = (await mod.mount(root, ctx)) || null;
+  } catch (err) {
+    console.error(err);
+    root.innerHTML = html`<div class="empty"><h3>Oups</h3><p>${String(err?.message || err)}</p>
+      <a class="btn btn-primary" href="#/">${t('nav.matches')}</a></div>`;
+  }
+}
+
+async function boot() {
+  await store.init();
+  setLang(store.settings.lang || 'fr');
+  window.addEventListener('hashchange', render);
+  // iOS only applies :active styles when a touch listener exists
+  document.addEventListener('touchstart', () => {}, { passive: true });
+  // stop pinch / double-tap zoom so fast tapping never zooms the page
+  document.addEventListener('gesturestart', (e) => e.preventDefault());
+  document.addEventListener('dblclick', (e) => e.preventDefault());
+  await render();
+
+  // keep the whole app on the tablet: gyms often have no network
+  registerOffline({
+    onReady: () => toast(t('app.offlineReady'), { ms: 6000 }),
+    onUpdate: (apply) => toast(t('app.update'), { action: t('app.reload'), onAction: apply, ms: 15000 }),
+  });
+}
+
+boot();

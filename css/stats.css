@@ -1,0 +1,1087 @@
+/* VBCS Stats — match statistics screen + shared stat blocks (also used by the report).
+   All classes are prefixed ms-. */
+
+/* ───────────── Header ───────────── */
+.ms-head {
+  flex-wrap: wrap;
+  row-gap: 10px;
+}
+.ms-title {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.ms-title h1 {
+  font-size: 27px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ms-head .ms-actions {
+  order: 2;
+}
+.ms-head .ms-result {
+  order: 3;
+  flex: 1 1 100%;
+  padding-left: 58px;
+}
+.ms-status {
+  display: inline-block;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 700;
+}
+.ms-status.live {
+  background: var(--bad-soft);
+  color: var(--bad-ink);
+}
+.ms-result {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ms-bigscore {
+  font-family: var(--font-round);
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  white-space: nowrap;
+}
+.ms-result.win .ms-bigscore {
+  color: var(--good);
+}
+.ms-result.loss .ms-bigscore {
+  color: var(--bad);
+}
+.ms-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ms-chip-set {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.ms-chip-set small {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-3);
+}
+.ms-chip-set i {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--bad-ink);
+}
+.ms-chip-set b {
+  font-weight: 750;
+}
+.ms-chip-set.win {
+  background: var(--good-soft);
+  color: var(--good-ink);
+}
+.ms-chip-set.loss {
+  background: var(--bad-soft);
+  color: var(--bad-ink);
+}
+.ms-chip-set.live {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--line-strong);
+}
+.ms-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ───────────── Layout ───────────── */
+.ms-bar-top {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.ms-tabs {
+  flex: 1 1 420px;
+  border-bottom: 0;
+  box-shadow: inset 0 -1px 0 var(--line);
+}
+.ms-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding-bottom: 8px;
+}
+.ms-content > * {
+  min-width: 0;
+}
+.ms-center {
+  display: flex;
+  justify-content: center;
+  margin-top: 4px;
+}
+.ms-empty {
+  padding: 40px 24px 12px;
+}
+.ms-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.ms-stack {
+  display: grid;
+  gap: 16px;
+}
+.ms-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ms-card-head .card-title {
+  margin-bottom: 12px;
+}
+.ms-hint {
+  color: var(--ink-3);
+  font-size: 13px;
+  line-height: 1.45;
+  margin-top: 8px;
+}
+.ms-card-head .ms-hint {
+  margin: 0 0 12px;
+}
+.ms-sub-title {
+  margin: 18px 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+@media (max-width: 1000px) {
+  .ms-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ───────────── Tables ───────────── */
+.ms-table {
+  font-variant-numeric: tabular-nums;
+}
+.ms-table td,
+.ms-table th {
+  font-variant-numeric: tabular-nums;
+}
+.ms-bilan td:first-child {
+  white-space: normal;
+  line-height: 1.25;
+}
+.ms-bilan td,
+.ms-bilan th {
+  padding: 10px 6px;
+}
+.ms-bilan .ms-score-row td {
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+.ms-bilan .ms-score-row td:first-child {
+  white-space: normal;
+}
+.ms-hl {
+  background: var(--brand-soft);
+}
+.ms-bilan th.ms-hl {
+  color: var(--brand-600);
+}
+.ms-tot {
+  border-left: 1.5px solid var(--line);
+  font-weight: 700;
+}
+.ms-table tr.ms-sum-bad td {
+  background: var(--bad-soft);
+  color: var(--bad-ink);
+}
+.ms-table tr.ms-sum-good td {
+  background: var(--good-soft);
+  color: var(--good-ink);
+}
+.ms-table tr.ms-sum-bad td.ms-hl,
+.ms-table tr.ms-sum-good td.ms-hl {
+  box-shadow: inset 0 0 0 99px rgba(29, 79, 215, 0.07);
+}
+.ms-table tfoot td {
+  border-top: 1.5px solid var(--line);
+}
+.ms-score-row td {
+  font-weight: 750;
+  font-family: var(--font-round);
+}
+.ms-table .zero {
+  color: var(--line-strong);
+}
+.ms-table tr.sum td .zero {
+  color: inherit;
+  opacity: 0.4;
+}
+
+/* player table */
+.ms-pcard {
+  padding-bottom: 12px;
+}
+.ms-ptable th {
+  height: 44px;
+  padding: 6px 5px;
+  white-space: nowrap;
+  text-align: center;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+.ms-ptable th[data-sort] {
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.ms-ptable th[data-sort]:active {
+  background: var(--surface-2);
+}
+.ms-ptable th.sorted {
+  color: var(--brand);
+}
+.ms-ptable th:not(.c) {
+  text-align: left;
+}
+.ms-arrow {
+  font-style: normal;
+  margin-left: 3px;
+  font-size: 13px;
+}
+.ms-gtitle {
+  border-bottom: 1px solid var(--line);
+  height: 34px !important;
+  letter-spacing: 0.08em;
+}
+.ms-ptable td {
+  padding: 8px 5px;
+  font-size: 15px;
+  white-space: nowrap;
+}
+.ms-gstart {
+  border-left: 1px solid var(--line);
+}
+.ms-strong {
+  font-weight: 750;
+}
+.ms-c-num {
+  width: 48px;
+  min-width: 48px;
+}
+.ms-c-name strong {
+  display: block;
+  line-height: 1.15;
+}
+.ms-c-name small,
+.ms-c-srv small {
+  display: block;
+  font-size: 12.5px;
+  color: var(--ink-3);
+  font-weight: 500;
+  line-height: 1.2;
+}
+.ms-ptable .stk-1,
+.ms-ptable .stk-2 {
+  position: sticky;
+  z-index: 2;
+  background: var(--surface);
+}
+.ms-ptable .stk-1 {
+  left: 0;
+}
+.ms-ptable .stk-2 {
+  left: 48px;
+  min-width: 96px;
+  box-shadow: 1px 0 0 var(--line);
+}
+.ms-ptable tr.sum .stk-1,
+.ms-ptable tr.sum .stk-2,
+.ms-ptable tr.ms-team-row .stk-1,
+.ms-ptable tr.ms-team-row .stk-2 {
+  background: var(--surface-2);
+}
+.ms-row-tap {
+  cursor: pointer;
+}
+.ms-row-tap:active td {
+  background: var(--brand-soft);
+}
+.ms-row-tap:active .stk-1,
+.ms-row-tap:active .stk-2 {
+  background: var(--brand-soft);
+}
+.ms-team-row td {
+  color: var(--ink-2);
+  font-style: italic;
+}
+.ms-compact th,
+.ms-compact td {
+  padding: 4px 4px;
+}
+.ms-compact .stk-1,
+.ms-compact .stk-2 {
+  position: static;
+  box-shadow: none;
+}
+
+/* ───────────── Highlights ───────────── */
+.ms-hl-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(176px, 1fr));
+  gap: 12px;
+}
+.ms-hl-card {
+  position: relative;
+  background: var(--surface);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-1);
+  padding: 14px 16px 14px;
+  display: grid;
+  gap: 8px;
+}
+.ms-star {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  color: var(--gold);
+}
+.ms-star .ico {
+  fill: var(--gold);
+}
+.ms-hl-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-3);
+  padding-right: 24px;
+}
+.ms-hl-who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ms-hl-who strong {
+  font-size: 17px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ms-hl-val {
+  font-family: var(--font-round);
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+/* ───────────── Where the points come from ───────────── */
+.ms-sources {
+  display: grid;
+  gap: 18px;
+}
+.ms-src-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.ms-src-us .ms-src-head strong {
+  color: var(--us);
+}
+.ms-src-them .ms-src-head strong {
+  color: var(--them);
+}
+.ms-src-head span {
+  color: var(--ink-2);
+  font-weight: 700;
+}
+.ms-bar {
+  display: flex;
+  height: 38px;
+  border-radius: 12px;
+  overflow: hidden;
+  gap: 2px;
+  background: var(--surface-2);
+}
+.ms-bar-empty {
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+.ms-seg {
+  display: grid;
+  place-items: center;
+  min-width: 4px;
+  color: #fff;
+  font-size: 14px;
+}
+.ms-us-1 { background: #1d4fd7; }
+.ms-us-2 { background: #4a74e3; }
+.ms-us-3 { background: #7f9cec; color: var(--ink); }
+.ms-us-4 { background: #b4c5f4; color: var(--ink); }
+.ms-us-gift {
+  background: repeating-linear-gradient(135deg, #e4ebff 0 5px, #c6d4fa 5px 9px);
+  color: #17399c;
+  box-shadow: inset 0 0 0 1.5px #9db4f1;
+}
+.ms-them-1 { background: #d9480f; }
+.ms-them-2 { background: #ee6a22; }
+.ms-them-3 { background: #f59b6a; color: var(--ink); }
+.ms-them-4 { background: #fac4a4; color: var(--ink); }
+.ms-them-gift {
+  background: repeating-linear-gradient(135deg, #ffeadb 0 5px, #fcd2b6 5px 9px);
+  color: #8f3405;
+  box-shadow: inset 0 0 0 1.5px #f3b48c;
+}
+.ms-src-legend {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 14px;
+  margin-top: 10px;
+}
+.ms-src-legend h4 {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 2px;
+}
+.ms-src-legend h4 b {
+  color: var(--ink);
+}
+.ms-src-legend ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ms-src-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  font-size: 14.5px;
+}
+.ms-src-legend li span {
+  flex: 1;
+  min-width: 0;
+}
+.ms-src-legend li b.zero {
+  color: var(--line-strong);
+}
+.ms-sw {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 5px;
+}
+
+/* ───────────── Tiles ───────────── */
+.ms-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.ms-tiles-5 {
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+}
+.ms-tile {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: var(--r);
+  background: var(--surface-2);
+}
+.ms-tile b {
+  font-family: var(--font-round);
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.ms-tile span {
+  font-size: 13px;
+  color: var(--ink-2);
+  font-weight: 600;
+  line-height: 1.25;
+}
+.ms-tile.us {
+  background: var(--us-soft);
+}
+.ms-tile.us b {
+  color: var(--us);
+}
+.ms-tile.them {
+  background: var(--them-soft);
+}
+.ms-tile.them b {
+  color: var(--them);
+}
+.ms-tile.good {
+  background: var(--good-soft);
+}
+.ms-tile.good b {
+  color: var(--good-ink);
+}
+.ms-tile.bad {
+  background: var(--bad-soft);
+}
+.ms-tile.bad b {
+  color: var(--bad-ink);
+}
+
+/* ───────────── Remarks ───────────── */
+.ms-setnotes {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+.ms-setnote {
+  padding: 10px 14px;
+  border-radius: var(--r);
+  background: var(--surface-2);
+}
+.ms-setnote h4 {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-3);
+  margin-bottom: 2px;
+}
+.ms-setnote p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ms-notes-static {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ───────────── Player sheet ───────────── */
+.ms-pd-lines {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 8px 20px;
+  margin-top: 12px;
+}
+.ms-pd-lines > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.ms-pd-lines span {
+  color: var(--ink-3);
+  font-weight: 600;
+}
+.ms-court-small {
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+/* ───────────── Court tab ───────────── */
+.ms-court-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 16px;
+  align-items: start;
+}
+.ms-court-main {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.ms-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.ms-chipbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ms-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-weight: 650;
+  font-size: 15px;
+}
+.ms-chip.on {
+  background: var(--brand-soft);
+  border-color: var(--brand);
+  color: var(--brand-600);
+}
+.ms-player-select {
+  width: auto;
+  min-width: 190px;
+  min-height: 44px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.ms-court-card {
+  padding: 12px;
+}
+.ms-court-side {
+  display: grid;
+  gap: 16px;
+}
+.ms-countlist,
+.ms-key {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ms-countlist li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  border-bottom: 1px solid var(--line);
+  font-size: 15px;
+}
+.ms-countlist li:last-child {
+  border-bottom: 0;
+}
+.ms-countlist li span {
+  flex: 1;
+}
+.ms-dot {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--ink-3);
+}
+.ms-dot.ink-us {
+  background: var(--us);
+}
+.ms-dot.ink-them {
+  background: var(--them);
+}
+.ms-zones {
+  display: grid;
+  grid-template-columns: 1fr 6px 1fr;
+  gap: 8px;
+  align-items: start;
+}
+.ms-znet {
+  align-self: stretch;
+  border-radius: 3px;
+  background: var(--ink);
+  margin-top: 22px;
+  margin-bottom: 22px;
+}
+.ms-zname {
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ms-zhalf-us .ms-zname {
+  color: var(--us);
+}
+.ms-zhalf-them .ms-zname {
+  color: var(--them);
+}
+.ms-zgrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+}
+.ms-zcell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 44px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  overflow: hidden;
+  font-size: 15px;
+}
+.ms-zcell::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: calc(var(--h, 0) * 0.6);
+}
+.ms-zhalf-us .ms-zcell::before {
+  background: var(--us);
+}
+.ms-zhalf-them .ms-zcell::before {
+  background: var(--them);
+}
+.ms-zcell b {
+  position: relative;
+  font-weight: 750;
+}
+.ms-zcell.zero {
+  color: var(--line-strong);
+}
+.ms-zout {
+  min-height: 18px;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.ms-key {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 10px;
+}
+.ms-key li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.ms-key li span {
+  min-width: 0;
+  line-height: 1.2;
+}
+.ms-key svg.ms-keysvg {
+  flex: none;
+  width: 52px;
+  height: 30px;
+  max-height: none;
+  border-radius: 6px;
+  background: var(--court-us);
+}
+.ms-fig {
+  margin: 0;
+}
+.ms-fig figcaption {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 13px;
+  color: var(--ink-2);
+  margin-bottom: 4px;
+}
+@media (max-width: 1000px) {
+  .ms-court-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ms-court-side {
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  }
+}
+
+/* ───────────── Flow tab ───────────── */
+.ms-flow {
+  display: grid;
+  gap: 16px;
+}
+.ms-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.ms-chart .ms-grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.ms-chart .ms-ax {
+  fill: var(--ink-3);
+  font-size: 12px;
+  font-family: var(--font);
+}
+.ms-chart .ms-ax-title {
+  font-weight: 600;
+}
+.ms-chart .ms-line {
+  fill: none;
+  stroke-width: 2.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.ms-line-us {
+  stroke: var(--us);
+}
+.ms-line-them {
+  stroke: var(--them);
+}
+.ms-chart .ms-end-us {
+  fill: var(--us);
+}
+.ms-chart .ms-end-them {
+  fill: var(--them);
+}
+.ms-chart .ms-endlbl {
+  font-family: var(--font-round);
+  font-size: 15px;
+  font-weight: 800;
+}
+.ms-endlbl-us {
+  fill: var(--us);
+}
+.ms-endlbl-them {
+  fill: var(--them);
+}
+.ms-chart .ms-to {
+  stroke-width: 1.4;
+  stroke-dasharray: 4 4;
+  opacity: 0.55;
+}
+.ms-chart .ms-to-us {
+  stroke: var(--us);
+}
+.ms-chart .ms-to-them {
+  stroke: var(--them);
+}
+.ms-chart .ms-to-tag circle {
+  stroke: none;
+}
+.ms-chart .ms-to-tag.ms-to-us circle {
+  fill: var(--us);
+}
+.ms-chart .ms-to-tag.ms-to-them circle {
+  fill: var(--them);
+}
+.ms-chart .ms-to-tag text {
+  fill: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  font-family: var(--font);
+  stroke: none;
+}
+.ms-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 13.5px;
+  color: var(--ink-2);
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.ms-chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ms-line-us-sw {
+  background: var(--us);
+  height: 5px;
+  width: 20px;
+}
+.ms-line-them-sw {
+  background: var(--them);
+  height: 5px;
+  width: 20px;
+}
+.ms-to-sw {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--ink-3);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  font-style: normal;
+}
+.ms-rally-wrap {
+  margin-top: 14px;
+}
+.ms-rallies {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: min(58vh, 520px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  border-top: 1px solid var(--line);
+}
+.ms-rallies li {
+  display: grid;
+  grid-template-columns: 38px 64px 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14.5px;
+}
+.ms-rallies li.win {
+  background: linear-gradient(90deg, var(--us-soft), transparent 34%);
+}
+.ms-rallies li.loss {
+  background: linear-gradient(90deg, var(--them-soft), transparent 34%);
+}
+.ms-r-n {
+  color: var(--ink-3);
+  font-size: 13px;
+  text-align: right;
+}
+.ms-r-score {
+  font-weight: 650;
+}
+.ms-r-score b {
+  font-weight: 650;
+  color: var(--ink-2);
+}
+.ms-r-score b.us {
+  color: var(--us);
+  font-weight: 800;
+}
+.ms-r-score b.them {
+  color: var(--them);
+  font-weight: 800;
+}
+.ms-r-txt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ms-r-srv {
+  font-size: 13px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+@media (max-width: 900px) {
+  .ms-rallies li {
+    grid-template-columns: 34px 60px 16px minmax(0, 1fr);
+  }
+  .ms-r-srv {
+    display: none;
+  }
+}
+
+/* ───────────── Rotations ───────────── */
+.ms-rot td {
+  vertical-align: middle;
+}
+.ms-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.ms-wl {
+  display: grid;
+  gap: 3px;
+  justify-items: center;
+  min-width: 150px;
+}
+.ms-pctline {
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.ms-pctline b {
+  color: var(--ink);
+  font-size: 15px;
+}
+.ms-meter {
+  width: 120px;
+  height: 7px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+  overflow: hidden;
+}
+.ms-meter i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+}
+.ms-meter.good i {
+  background: var(--good);
+}
+.ms-meter.brand i {
+  background: var(--brand);
+}
+.ms-th-diff {
+  min-width: 190px;
+}
+.ms-div {
+  display: grid;
+  grid-template-columns: minmax(110px, 1fr) 44px;
+  align-items: center;
+  gap: 8px;
+}
+.ms-div b {
+  text-align: right;
+  font-size: 16px;
+}
+.ms-div-track {
+  position: relative;
+  height: 20px;
+}
+.ms-div-track::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--line-strong);
+}
+.ms-div-bar {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  border-radius: 4px;
+}
+.ms-div-bar.pos {
+  left: 50%;
+  background: var(--good);
+  border-radius: 0 6px 6px 0;
+}
+.ms-div-bar.neg {
+  right: 50%;
+  background: var(--bad);
+  border-radius: 6px 0 0 6px;
+}
+
+/* ───────────── Edit form ───────────── */
+.ms-form {
+  display: grid;
+  gap: 14px;
+  margin-top: 8px;
+}
+
+@media (max-width: 720px) {
+  .ms-bigscore {
+    font-size: 36px;
+  }
+  .ms-actions .btn {
+    padding: 0 14px;
+  }
+}

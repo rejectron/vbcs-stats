@@ -1,0 +1,150 @@
+/* VBCS Stats — on-device storage.
+ * Everything lives in IndexedDB on the tablet (nothing is sent anywhere).
+ * Teams and matches are small, so they are all kept in memory after init().
+ */
+
+const DB_NAME = 'vbcs-stats';
+const DB_VERSION = 1;
+
+let db = null;
+let memoryOnly = false;
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = () => {
+      const d = req.result;
+      if (!d.objectStoreNames.contains('teams')) d.createObjectStore('teams', { keyPath: 'id' });
+      if (!d.objectStoreNames.contains('matches')) d.createObjectStore('matches', { keyPath: 'id' });
+      if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv');
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+    req.onblocked = () => reject(new Error('IndexedDB blocked'));
+  });
+}
+
+function tx(storeName, mode, fn) {
+  if (memoryOnly || !db) return Promise.resolve(undefined);
+  return new Promise((resolve, reject) => {
+    const t = db.transaction(storeName, mode);
+    const s = t.objectStore(storeName);
+    let result;
+    const r = fn(s);
+    if (r) r.onsuccess = () => (result = r.result);
+    t.oncomplete = () => resolve(result);
+    t.onerror = () => reject(t.error);
+    t.onabort = () => reject(t.error);
+  });
+}
+
+const listeners = new Set();
+const emit = (what) => listeners.forEach((fn) => fn(what));
+
+export const store = {
+  teams: [],
+  matches: [],
+  settings: { lang: 'fr', coach: '', lastTeamId: '' },
+  persisted: false,
+  memoryOnly: false,
+
+  async init() {
+    try {
+      db = await openDB();
+      this.teams = (await tx('teams', 'readonly', (s) => s.getAll())) || [];
+      this.matches = (await tx('matches', 'readonly', (s) => s.getAll())) || [];
+      const saved = await tx('kv', 'readonly', (s) => s.get('settings'));
+      if (saved) Object.assign(this.settings, saved);
+    } catch (err) {
+      console.warn('Storage unavailable, data will not be kept', err);
+      memoryOnly = true;
+      this.memoryOnly = true;
+    }
+    // Ask the browser not to evict our data when storage runs low.
+    try {
+      if (navigator.storage?.persist) this.persisted = (await navigator.storage.persisted()) || (await navigator.storage.persist());
+    } catch {
+      /* not supported */
+    }
+    return this;
+  },
+
+  onChange(fn) {
+    listeners.add(fn);
+    return () => listeners.delete(fn);
+  },
+
+  /* teams */
+  getTeam(id) {
+    return this.teams.find((t) => t.id === id) || null;
+  },
+  async saveTeam(team) {
+    team.updatedAt = Date.now();
+    const i = this.teams.findIndex((t) => t.id === team.id);
+    if (i >= 0) this.teams[i] = team;
+    else this.teams.push(team);
+    await tx('teams', 'readwrite', (s) => s.put(team));
+    emit('teams');
+  },
+  async deleteTeam(id) {
+    this.teams = this.teams.filter((t) => t.id !== id);
+    await tx('teams', 'readwrite', (s) => s.delete(id));
+    emit('teams');
+  },
+
+  /* matches */
+  getMatch(id) {
+    return this.matches.find((m) => m.id === id) || null;
+  },
+  /** Saves a match. Pass { keepStamp: true } when importing so updatedAt is preserved. */
+  async saveMatch(match, { keepStamp = false } = {}) {
+    if (!keepStamp) match.updatedAt = Date.now();
+    const i = this.matches.findIndex((m) => m.id === match.id);
+    if (i >= 0) this.matches[i] = match;
+    else this.matches.push(match);
+    await tx('matches', 'readwrite', (s) => s.put(match));
+    emit('matches');
+  },
+  async deleteMatch(id) {
+    this.matches = this.matches.filter((m) => m.id !== id);
+    await tx('matches', 'readwrite', (s) => s.delete(id));
+    emit('matches');
+  },
+  /**
+   * Brings the roster stored inside an unfinished match up to date with the
+   * team (new players, corrected names or numbers). Finished matches keep the
+   * roster they were played with. Returns true when something changed.
+   */
+  syncRoster(match) {
+    if (match.done) return false;
+    const team = this.getTeam(match.teamId);
+    if (!team) return false;
+    let changed = false;
+    if (match.team.name !== team.name) {
+      match.team.name = team.name;
+      changed = true;
+    }
+    for (const p of team.players) {
+      const mine = match.team.players.find((q) => q.id === p.id);
+      if (!mine) {
+        match.team.players.push({ ...p });
+        changed = true;
+      } else if (mine.number !== p.number || mine.name !== p.name || mine.pos !== p.pos || mine.active !== p.active) {
+        Object.assign(mine, { number: p.number, name: p.name, pos: p.pos, active: p.active });
+        changed = true;
+      }
+    }
+    return changed;
+  },
+  /** Matches sorted newest first. */
+  sortedMatches() {
+    return [...this.matches].sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.createdAt - a.createdAt);
+  },
+
+  /* settings */
+  async saveSettings(patch = {}) {
+    Object.assign(this.settings, patch);
+    await tx('kv', 'readwrite', (s) => s.put({ ...this.settings }, 'settings'));
+    emit('settings');
+  },
+};
