@@ -1,7 +1,7 @@
 /* VBCS Stats — import with a preview: shows what a backup file holds before anything is written. */
-import { t, addStrings, getLang } from './i18n.js';
+import { t, tn, addStrings, getLang } from './i18n.js';
 import { html, on, toast, openSheet, fmtDate } from './ui.js';
-import { pickFile, readImportFile, importFromFile, applyImport } from './io.js';
+import { pickFile, readImportFile, importFromFile, applyImport, importedText } from './io.js';
 import { usName, oppName, setsText } from './fmt.js';
 
 addStrings({
@@ -19,7 +19,7 @@ addStrings({
     'imp.team.older': 'Effectif {name} : plus ancien, conservé tel quel',
     'imp.cancel': 'Annuler',
     'imp.go': 'Importer ({n})',
-    'imp.done': 'Importé : {m} match(s), {t} équipe(s)',
+    'imp.go.rosters': 'Importer l’effectif|Importer les effectifs',
     'imp.empty': 'Aucun match dans ce fichier.',
   },
   en: {
@@ -36,16 +36,24 @@ addStrings({
     'imp.team.older': 'Roster {name}: older, kept as is',
     'imp.cancel': 'Cancel',
     'imp.go': 'Import ({n})',
-    'imp.done': 'Imported: {m} match(es), {t} team(s)',
+    'imp.go.rosters': 'Import the roster|Import the rosters',
     'imp.empty': 'No match in this file.',
   },
 });
 
-const exportedDate = (iso) => (iso ? fmtDate(String(iso).slice(0, 10), getLang()) : '');
+// shown in the coach's own time zone: an ISO stamp is in UTC, a day behind just after midnight
+const exportedDate = (iso) => {
+  const d = new Date(iso || NaN);
+  if (isNaN(d)) return '';
+  const two = (n) => String(n).padStart(2, '0');
+  return fmtDate(`${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`, getLang());
+};
 
 function preview(pv) {
   return new Promise((resolve) => {
     const checked = new Set(pv.matches.filter((x) => x.status === 'new' || x.status === 'newer').map((x) => x.match.id));
+    // rosters that are new or more recent come along even when no match is ticked
+    const rosters = pv.teams.filter((x) => x.status === 'new' || x.status === 'newer').length;
     let result = null;
     const sheet = openSheet({
       title: t('imp.title'),
@@ -77,7 +85,7 @@ function preview(pv) {
           : ''}
         <div class="sheet-actions">
           <button class="btn btn-ghost" type="button" data-close>${t('imp.cancel')}</button>
-          <button class="btn btn-primary" type="button" data-go ${checked.size ? '' : 'disabled'}>${t('imp.go', { n: checked.size })}</button>
+          <button class="btn btn-primary" type="button" data-go ${checked.size || rosters ? '' : 'disabled'}>${checked.size || !rosters ? t('imp.go', { n: checked.size }) : tn('imp.go.rosters', rosters)}</button>
         </div>`;
     };
     on(sheet.body, 'change', 'input[data-id]', (e, input) => {
@@ -88,7 +96,7 @@ function preview(pv) {
     on(sheet.body, 'click', '[data-go]', async (e, btn) => {
       btn.disabled = true;
       const counts = await applyImport(pv, [...checked]);
-      toast(t('imp.done', { m: counts.matches, t: counts.teams }), { tone: 'good' });
+      toast(importedText(counts.matches, counts.teams), { tone: 'good', ms: 5000 });
       result = { kind: 'backup', ...counts };
       sheet.close();
     });

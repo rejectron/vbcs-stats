@@ -7,6 +7,10 @@ const dict = {
   fr: {
     'app.name': 'VBCS Stats',
     'app.update': 'Nouvelle version disponible',
+    'n.matches': '{n} match|{n} matchs',
+    'n.teams': '{n} équipe|{n} équipes',
+    'n.rosters': '{n} effectif|{n} effectifs',
+    'n.players': '{n} joueuse|{n} joueuses',
     'app.reload': 'Mettre à jour',
     'app.offlineReady': 'L’app est enregistrée sur la tablette : elle fonctionne sans réseau ✓',
     'nav.matches': 'Matchs',
@@ -99,6 +103,10 @@ const dict = {
   en: {
     'app.name': 'VBCS Stats',
     'app.update': 'New version available',
+    'n.matches': '{n} match|{n} matches',
+    'n.teams': '{n} team|{n} teams',
+    'n.rosters': '{n} roster|{n} rosters',
+    'n.players': '{n} player|{n} players',
     'app.reload': 'Update',
     'app.offlineReady': 'The app is stored on this tablet: it works without a network ✓',
     'nav.matches': 'Matches',
@@ -203,6 +211,17 @@ export function t(key, vars) {
   let s = dict[lang]?.[key] ?? dict.fr[key] ?? dict.en[key] ?? key;
   if (vars) for (const k of Object.keys(vars)) s = s.replaceAll('{' + k + '}', String(vars[k]));
   return s;
+}
+
+/**
+ * Text that depends on a count. The string holds both forms, "one|many":
+ * t('n.matches') = '{n} match|{n} matchs'. French uses the first form for 0 and 1,
+ * English for 1 only.
+ */
+export function tn(key, n, vars) {
+  const forms = t(key, { ...vars, n }).split('|');
+  const many = lang === 'en' ? n !== 1 : n >= 2;
+  return (many && forms[1]) || forms[0];
 }
 
 /** Keys present in one language but not the other (used by the tests). */

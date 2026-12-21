@@ -2,7 +2,7 @@
 import { store } from './store.js';
 import { setLang, t } from './i18n.js';
 import { html, icon, toast } from './ui.js';
-import { registerOffline } from './offline.js';
+import { registerOffline, updateReady, applyUpdate } from './offline.js';
 
 /* Routes. `rail` = which side-rail entry is highlighted; no rail = full-screen. */
 const ROUTES = [
@@ -107,9 +107,18 @@ async function boot() {
   await render();
 
   // keep the whole app on the tablet: gyms often have no network
+  // A new version is announced once, and never on top of a match being tracked: it waits
+  // until the coach leaves the match screen. Réglages keeps a button for it meanwhile.
+  let announced = false;
+  const announceUpdate = () => {
+    if (announced || !updateReady() || /\/live$/.test(location.hash)) return;
+    announced = true;
+    toast(t('app.update'), { action: t('app.reload'), onAction: applyUpdate, ms: 15000 });
+  };
+  window.addEventListener('hashchange', () => setTimeout(announceUpdate, 400));
   registerOffline({
     onReady: () => toast(t('app.offlineReady'), { ms: 6000 }),
-    onUpdate: (apply) => toast(t('app.update'), { action: t('app.reload'), onAction: apply, ms: 15000 }),
+    onUpdate: announceUpdate,
   });
 }
 

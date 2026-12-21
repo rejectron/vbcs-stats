@@ -1,6 +1,6 @@
 /* VBCS Stats — data management: where the data lives, export, import, delete. */
 import { store } from '../store.js';
-import { t, addStrings, getLang } from '../i18n.js';
+import { t, tn, addStrings, getLang } from '../i18n.js';
 import { html, raw, on, icon, toast, confirmDialog, fmtDate } from '../ui.js';
 import { exportMatch, exportMatches, exportTeam, exportBackup } from '../io.js';
 import { importWithPreview } from '../importer.js';
@@ -14,7 +14,6 @@ addStrings({
     'data.import': 'Importer un fichier',
     'data.where': 'Où sont mes données ?',
     'data.where.text': 'Tout est enregistré sur cette tablette, dans cette app, et nulle part ailleurs : rien n’est envoyé sur Internet.',
-    'data.count': '{m} match(s) · {t} équipe(s)',
     'data.storage.ok': 'Stockage protégé par le navigateur',
     'data.storage.no': 'Stockage standard : pensez aux sauvegardes',
     'data.storage.mem': 'Stockage indisponible (navigation privée ?) : rien ne sera conservé',
@@ -38,10 +37,9 @@ addStrings({
     'data.del.title.many': 'Supprimer {n} matchs ?',
     'data.del.one': 'Le match « {name} » sera supprimé de cette tablette. Cette action est irréversible.',
     'data.del.many': '{n} matchs seront supprimés de cette tablette. Cette action est irréversible.',
-    'data.deleted': 'Supprimé : {n} match(s)',
+    'data.deleted': 'Match supprimé|{n} matchs supprimés',
     'data.teams': 'Équipes',
     'data.teams.hint': 'Envoyez l’effectif à l’autre coach avant le premier match : les joueuses auront les mêmes fiches sur les deux tablettes.',
-    'data.team.line': '{n} joueuses · {m} match(s)',
     'data.team.export': 'Exporter l’effectif',
     'data.teams.none': 'Aucune équipe pour l’instant.',
     'data.full': 'Sauvegarde complète',
@@ -53,7 +51,6 @@ addStrings({
     'data.import': 'Import a file',
     'data.where': 'Where is my data?',
     'data.where.text': 'Everything is stored on this tablet, in this app, and nowhere else: nothing is sent to the Internet.',
-    'data.count': '{m} match(es) · {t} team(s)',
     'data.storage.ok': 'Storage protected by the browser',
     'data.storage.no': 'Standard storage: remember to back up',
     'data.storage.mem': 'Storage unavailable (private browsing?): nothing will be kept',
@@ -77,10 +74,9 @@ addStrings({
     'data.del.title.many': 'Delete {n} matches?',
     'data.del.one': 'The match “{name}” will be deleted from this tablet. This cannot be undone.',
     'data.del.many': '{n} matches will be deleted from this tablet. This cannot be undone.',
-    'data.deleted': 'Deleted: {n} match(es)',
+    'data.deleted': 'Match deleted|{n} matches deleted',
     'data.teams': 'Teams',
     'data.teams.hint': 'Send the roster to the other coach before the first match: the players will have the same records on both tablets.',
-    'data.team.line': '{n} players · {m} match(es)',
     'data.team.export': 'Export the roster',
     'data.teams.none': 'No team yet.',
     'data.full': 'Full backup',
@@ -143,7 +139,7 @@ export function mount(root, ctx) {
           <div class="card-title">${t('data.where')}</div>
           <p class="st-text">${t('data.where.text')}</p>
           <div class="row row-wrap st-badges">
-            <span class="badge badge-brand">${t('data.count', { m: store.matches.length, t: store.teams.length })}</span>
+            <span class="badge badge-brand">${tn('n.matches', store.matches.length)} · ${tn('n.teams', store.teams.length)}</span>
             <span class="badge ${storage[0] ? 'badge-' + storage[0] : ''}">${t(storage[1])}</span>
             ${backupBadge()}
           </div>
@@ -174,7 +170,7 @@ export function mount(root, ctx) {
             ? html`<div class="dt-list">${store.teams.map(
                 (tm) => html`<div class="dt-row dt-team-row">
                   <span class="dt-mid"><b>${tm.name || '—'}</b></span>
-                  <span class="muted">${t('data.team.line', { n: tm.players.length, m: store.matches.filter((m) => m.teamId === tm.id).length })}</span>
+                  <span class="muted">${tn('n.players', tm.players.length)} · ${tn('n.matches', store.matches.filter((m) => m.teamId === tm.id).length)}</span>
                   <button class="btn btn-sm btn-white st-outline" type="button" data-team="${tm.id}">${icon('share', 18)}${t('data.team.export')}</button>
                 </div>`
               )}</div>`
@@ -206,7 +202,7 @@ export function mount(root, ctx) {
       selected.delete(m.id);
       await store.deleteMatch(m.id);
     }
-    toast(t('data.deleted', { n: ms.length }));
+    toast(tn('data.deleted', ms.length));
     render();
   }
 

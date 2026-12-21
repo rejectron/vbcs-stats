@@ -3,9 +3,9 @@ import { store } from '../store.js';
 import { t, addStrings, setLang, getLang } from '../i18n.js';
 import { html, on, icon, toast, confirmDialog } from '../ui.js';
 import { loadDemo } from './home.js';
-import { offlineStatus, isStandalone } from '../offline.js';
+import { offlineStatus, isStandalone, checkForUpdate, updateReady, applyUpdate } from '../offline.js';
 
-export const APP_VERSION = '1.1.0';
+export const APP_VERSION = '1.1.1';
 
 addStrings({
   fr: {
@@ -37,6 +37,13 @@ addStrings({
     'set.offline.off': 'Pas encore prête hors ligne. Ouvrez l’app une fois avec une connexion (Wi-Fi ou 4G) avant d’aller à la salle.',
     'set.offline.unsupported': 'Ce navigateur ne permet pas le mode hors ligne. Utilisez Safari sur l’iPad.',
     'set.offline.tip': 'Avant un match : ouvrez l’app une fois chez vous avec du réseau, pour récupérer la dernière version.',
+    'set.update.version': 'Version {v}',
+    'set.update.check': 'Rechercher une mise à jour',
+    'set.update.checking': 'Recherche…',
+    'set.update.current': 'Vous avez déjà la dernière version ({v}).',
+    'set.update.offline': 'Pas de connexion : impossible de vérifier pour l’instant.',
+    'set.update.none': 'L’app n’est pas encore enregistrée sur cette tablette : ouvrez-la une fois avec une connexion.',
+    'set.update.ready': 'Une nouvelle version est prête.',
   },
   en: {
     'set.title': 'Settings',
@@ -67,6 +74,13 @@ addStrings({
     'set.offline.off': 'Not ready offline yet. Open the app once with a connection (Wi-Fi or 4G) before going to the gym.',
     'set.offline.unsupported': 'This browser cannot work offline. Use Safari on the iPad.',
     'set.offline.tip': 'Before a match: open the app once at home with a connection, to get the latest version.',
+    'set.update.version': 'Version {v}',
+    'set.update.check': 'Check for an update',
+    'set.update.checking': 'Checking…',
+    'set.update.current': 'You already have the latest version ({v}).',
+    'set.update.offline': 'No connection: cannot check right now.',
+    'set.update.none': 'The app is not stored on this tablet yet: open it once with a connection.',
+    'set.update.ready': 'A new version is ready.',
   },
 });
 
@@ -86,6 +100,18 @@ export function mount(root, ctx) {
     // the app is stored a few seconds after the first start: keep looking for a while
     if ((s === 'pending' || s === 'off') && tries < 20) setTimeout(() => checkOffline(tries + 1), 1500);
   }
+
+  let checking = false;
+  const updateRow = () =>
+    updateReady()
+      ? html`<div class="st-update is-ready"><span class="st-update-text">${icon('check', 20)}${t('set.update.ready')}</span>
+          <button class="btn btn-sm btn-primary" type="button" data-act="update-apply">${t('app.reload')}</button></div>`
+      : html`<div class="st-update"><span class="st-update-text muted num">${t('set.update.version', { v: APP_VERSION })}</span>
+          <button class="btn btn-sm btn-soft" type="button" data-act="update-check" ${checking ? 'disabled' : ''}>${t(checking ? 'set.update.checking' : 'set.update.check')}</button></div>`;
+  const refreshUpdate = () => {
+    const el = root.querySelector('.st-update');
+    if (el) el.outerHTML = updateRow();
+  };
 
   function render() {
     const hasDemo = store.teams.some((x) => x.demo) || store.matches.some((m) => m.demo);
@@ -116,6 +142,7 @@ export function mount(root, ctx) {
             <div class="card-title">${t('set.offline')}</div>
             ${offlineLine()}
             <p class="st-text muted">${t('set.offline.tip')}</p>
+            ${updateRow()}
           </section>
 
           <section class="card">
@@ -146,6 +173,18 @@ export function mount(root, ctx) {
       return ctx.refresh();
     }
     switch (b.dataset.act) {
+      case 'update-apply':
+        return applyUpdate();
+      case 'update-check': {
+        checking = true;
+        refreshUpdate();
+        const res = await checkForUpdate();
+        checking = false;
+        if (!alive) return;
+        refreshUpdate();
+        if (res !== 'ready') toast(t('set.update.' + res, { v: APP_VERSION }), { tone: res === 'current' ? 'good' : '', ms: 5000 });
+        return;
+      }
       case 'demo-load':
         await loadDemo();
         return render();

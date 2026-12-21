@@ -1,6 +1,6 @@
 /* VBCS Stats — team roster editor. Changes are saved as you type. */
 import { store } from '../store.js';
-import { t, addStrings } from '../i18n.js';
+import { t, tn, addStrings } from '../i18n.js';
 import { html, on, icon, toast, confirmDialog, openSheet } from '../ui.js';
 import { newTeam, newPlayer, POSITIONS, sortPlayers } from '../model.js';
 import { exportTeam } from '../io.js';
@@ -8,7 +8,7 @@ import { exportTeam } from '../io.js';
 addStrings({
   fr: {
     'team.title': 'Équipe',
-    'team.count': '{n} joueuse(s)',
+    'team.count': '{n} joueuse|{n} joueuses',
     'team.name': 'Nom de l’équipe',
     'team.name.ph': 'p. ex. VBC Sierre U20',
     'team.roster': 'Effectif',
@@ -39,7 +39,7 @@ addStrings({
   },
   en: {
     'team.title': 'Team',
-    'team.count': '{n} player(s)',
+    'team.count': '{n} player|{n} players',
     'team.name': 'Team name',
     'team.name.ph': 'e.g. VBC Sierre U20',
     'team.roster': 'Roster',
@@ -147,7 +147,7 @@ export function mount(root, ctx) {
     }
     root.innerHTML = html`
       <header class="page-head">
-        <div class="grow"><h1>${t('team.title')}</h1><p class="sub" id="tm-count">${t('team.count', { n: team.players.length })}</p></div>
+        <div class="grow"><h1>${t('team.title')}</h1><p class="sub" id="tm-count">${tn('team.count', team.players.length)}</p></div>
         <select class="select tm-switch" data-act-change="switch" aria-label="${t('team.title')}">
           ${store.teams.map((x) => html`<option value="${x.id}" ${x.id === team.id ? 'selected' : ''}>${x.name || '—'}</option>`)}
           <option value="__new">＋ ${t('team.new')}</option>
@@ -226,7 +226,7 @@ export function mount(root, ctx) {
       save();
       root.querySelector('.tm-none')?.remove();
       root.querySelector('.tm-rows').insertAdjacentHTML('beforeend', row(p));
-      root.querySelector('#tm-count').textContent = t('team.count', { n: team.players.length });
+      root.querySelector('#tm-count').textContent = tn('team.count', team.players.length);
       const el = root.querySelector(`.tm-row[data-id="${p.id}"] .tm-num`);
       el?.focus();
       el?.scrollIntoView({ block: 'center', behavior: 'smooth' });

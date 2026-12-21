@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TYPES, META_TYPES } from '../js/model.js';
-import { t, setLang, getLang, missingStrings, addStrings } from '../js/i18n.js';
+import { t, tn, setLang, getLang, missingStrings, addStrings } from '../js/i18n.js';
 
 test('no key is missing in either language', () => {
   assert.deepEqual(missingStrings(), { missingInEn: [], missingInFr: [] });
@@ -46,4 +46,24 @@ test('t(): unknown key returns the key, {placeholders} are replaced', () => {
   setLang('en');
   assert.equal(t('test.hello', { n: 0, who: 'Y' }), 'Hi 0 and 0 Y');
   setLang('fr');
+});
+
+test('tn(): French says "0 match" and "1 match", English "0 matches" and "1 match"', () => {
+  setLang('fr');
+  assert.equal(tn('n.matches', 0), '0 match');
+  assert.equal(tn('n.matches', 1), '1 match');
+  assert.equal(tn('n.matches', 2), '2 matchs');
+  assert.equal(tn('n.players', 12), '12 joueuses');
+  setLang('en');
+  assert.equal(tn('n.matches', 0), '0 matches');
+  assert.equal(tn('n.matches', 1), '1 match');
+  assert.equal(tn('n.teams', 3), '3 teams');
+  setLang('fr');
+});
+
+test('tn(): a text with a single form is returned whole, other placeholders still work', () => {
+  addStrings({ fr: { 'test.one': '{n} point pour {who}', 'test.two': 'Reste {n} à {who}|Restent {n} à {who}' }, en: { 'test.one': '{n} for {who}', 'test.two': '{n} left for {who}|{n} left for {who}' } });
+  assert.equal(tn('test.one', 5, { who: 'A' }), '5 point pour A');
+  assert.equal(tn('test.two', 1, { who: 'A' }), 'Reste 1 à A');
+  assert.equal(tn('test.two', 4, { who: 'A' }), 'Restent 4 à A');
 });

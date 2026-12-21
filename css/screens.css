@@ -514,6 +514,24 @@
   background: var(--good-soft);
   color: var(--good-ink);
 }
+.st-update {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.st-update-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.st-update.is-ready .st-update-text {
+  color: var(--good-ink);
+}
 .st-ok {
   display: flex;
   align-items: center;

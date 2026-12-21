@@ -1,6 +1,6 @@
 /* VBCS Stats — matches list (home) and "new match". */
 import { store } from '../store.js';
-import { t, addStrings, getLang } from '../i18n.js';
+import { t, tn, addStrings, getLang } from '../i18n.js';
 import { html, raw, on, icon, toast, openSheet, fmtDate } from '../ui.js';
 import { newMatch, matchScore, todayISO } from '../model.js';
 import { importWithPreview } from '../importer.js';
@@ -11,7 +11,7 @@ import { demoData } from '../demo.js';
 addStrings({
   fr: {
     'home.title': 'Matchs',
-    'home.sub': '{n} match(s) suivis',
+    'home.sub': '{n} match suivi|{n} matchs suivis',
     'home.new': 'Nouveau match',
     'home.import': 'Importer',
     'home.live': 'En cours',
@@ -46,7 +46,7 @@ addStrings({
   },
   en: {
     'home.title': 'Matches',
-    'home.sub': '{n} match(es) tracked',
+    'home.sub': '{n} match tracked|{n} matches tracked',
     'home.new': 'New match',
     'home.import': 'Import',
     'home.live': 'In progress',
@@ -202,7 +202,7 @@ export function mount(root, ctx) {
       : '';
     root.innerHTML = html`
       <header class="page-head">
-        <div class="grow"><h1>${t('home.title')}</h1>${matches.length ? html`<p class="sub">${t('home.sub', { n: matches.length })}</p>` : ''}</div>
+        <div class="grow"><h1>${t('home.title')}</h1>${matches.length ? html`<p class="sub">${tn('home.sub', matches.length)}</p>` : ''}</div>
         <button class="btn btn-white" type="button" data-act="import">${icon('import', 20)}${t('home.import')}</button>
         <button class="btn btn-primary" type="button" data-act="new">${icon('plus', 20)}${t('home.new')}</button>
       </header>

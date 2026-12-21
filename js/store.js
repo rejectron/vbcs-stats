@@ -86,8 +86,9 @@ export const store = {
   getTeam(id) {
     return this.teams.find((t) => t.id === id) || null;
   },
-  async saveTeam(team) {
-    team.updatedAt = Date.now();
+  /** keepStamp: for a roster that comes from a file — only a coach's own edit changes its date */
+  async saveTeam(team, { keepStamp = false } = {}) {
+    if (!keepStamp) team.updatedAt = Date.now();
     const i = this.teams.findIndex((t) => t.id === team.id);
     if (i >= 0) this.teams[i] = team;
     else this.teams.push(team);

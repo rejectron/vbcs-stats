@@ -2,9 +2,9 @@
  * A match is exported as one small .json file that carries its own roster, so
  * the other coach can import it with AirDrop, WhatsApp, e-mail, Files…
  */
-import { APP_ID, SCHEMA, uid, normalizeMatch } from './model.js';
+import { APP_ID, SCHEMA, uid, normalizeMatch, todayISO } from './model.js';
 import { store } from './store.js';
-import { t, addStrings } from './i18n.js';
+import { t, tn, addStrings } from './i18n.js';
 import { toast, chooseDialog } from './ui.js';
 import { slug } from './fmt.js';
 
@@ -16,7 +16,8 @@ addStrings({
     'io.newer': 'Ce fichier vient d’une version plus récente de l’app. Mettez l’app à jour puis réessayez.',
     'io.match.imported': 'Match importé : {name}',
     'io.team.imported': 'Équipe importée : {name}',
-    'io.backup.imported': 'Sauvegarde importée : {m} match(s), {t} équipe(s)',
+    'io.backup.imported': 'Importé : {what}',
+    'io.backup.nothing': 'Rien de nouveau dans ce fichier.',
     'io.exists.title': 'Ce match existe déjà',
     'io.exists.text': 'Un match identique ({name}) est déjà sur cette tablette.',
     'io.exists.replace': 'Remplacer par le fichier importé',
@@ -34,7 +35,8 @@ addStrings({
     'io.newer': 'This file comes from a newer version of the app. Update the app and try again.',
     'io.match.imported': 'Match imported: {name}',
     'io.team.imported': 'Team imported: {name}',
-    'io.backup.imported': 'Backup imported: {m} match(es), {t} team(s)',
+    'io.backup.imported': 'Imported: {what}',
+    'io.backup.nothing': 'Nothing new in this file.',
     'io.exists.title': 'This match already exists',
     'io.exists.text': 'The same match ({name}) is already on this tablet.',
     'io.exists.replace': 'Replace with the imported file',
@@ -92,14 +94,14 @@ export function exportTeam(team) {
 
 /** Several matches in one file. Kind stays `backup` so tablets on the previous version can import it. */
 export function exportMatches(matches) {
-  const d = new Date().toISOString().slice(0, 10);
+  const d = todayISO();
   const ids = new Set(matches.map((m) => m.teamId));
   const teams = [...ids].map((id) => store.getTeam(id)).filter(Boolean);
   return shareFile(`VBCS_${matches.length}-matchs_${d}.json`, JSON.stringify(envelope('backup', { teams, matches })));
 }
 
 export function exportBackup() {
-  const d = new Date().toISOString().slice(0, 10);
+  const d = todayISO();
   return shareFile(`VBCS_sauvegarde_${d}.json`, JSON.stringify(envelope('backup', { teams: store.teams, matches: store.matches })));
 }
 
@@ -169,8 +171,9 @@ async function reconcileTeam(match) {
       match.team.id = same.id;
       team = same;
     } else {
-      team = { id: match.teamId, name: match.team.name, players: match.team.players.map((p) => ({ ...p })), updatedAt: Date.now() };
-      await store.saveTeam(team);
+      // built from the copy kept in the match: of unknown age, so any roster file replaces it
+      team = { id: match.teamId, name: match.team.name, players: match.team.players.map((p) => ({ ...p })), updatedAt: 0 };
+      await store.saveTeam(team, { keepStamp: true });
       return;
     }
   }
@@ -178,7 +181,7 @@ async function reconcileTeam(match) {
   const extra = match.team.players.filter((p) => !known.has(p.id));
   if (extra.length) {
     team.players.push(...extra.map((p) => ({ ...p })));
-    await store.saveTeam(team);
+    await store.saveTeam(team, { keepStamp: true });
   }
 }
 
@@ -213,7 +216,7 @@ async function importTeam(team) {
   if (!isTeam(team)) throw new Error(t('io.bad'));
   const existing = store.getTeam(team.id);
   if (existing && (existing.updatedAt || 0) > (team.updatedAt || 0)) return false;
-  await store.saveTeam(team);
+  await store.saveTeam(team, { keepStamp: true });
   return true;
 }
 
@@ -258,7 +261,7 @@ export async function importFromFile(file) {
       let nm = 0;
       for (const team of data.teams || []) if (isTeam(team) && (await importTeam(team))) nt++;
       for (const match of data.matches || []) if (isMatch(match) && (await importMatch(match, { silent: true }))) nm++;
-      toast(t('io.backup.imported', { m: nm, t: nt }), { tone: 'good', ms: 5000 });
+      toast(importedText(nm, nt), { tone: nm || nt ? 'good' : '', ms: 5000 });
       return { kind: 'backup' };
     }
   } catch (err) {
@@ -275,6 +278,12 @@ export async function pickAndImport() {
 }
 
 /** How the file's copy compares with the stored one: 'new' | 'newer' | 'same' | 'older'. */
+/** "Importé : 2 matchs, 1 effectif" — or that the file held nothing new. */
+export function importedText(matches, rosters) {
+  const what = [matches ? tn('n.matches', matches) : '', rosters ? tn('n.rosters', rosters) : ''].filter(Boolean).join(', ');
+  return what ? t('io.backup.imported', { what }) : t('io.backup.nothing');
+}
+
 export function copyStatus(incoming, existing) {
   if (!existing) return 'new';
   const a = incoming?.updatedAt || 0;

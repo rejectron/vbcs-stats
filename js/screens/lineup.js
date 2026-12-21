@@ -4,7 +4,7 @@
  * Opens either for the next set, or to correct the set being played.
  */
 import { store } from '../store.js';
-import { t, addStrings } from '../i18n.js';
+import { t, tn, addStrings } from '../i18n.js';
 import { html, on, icon, toast } from '../ui.js';
 import { currentSet, newSet, nextSetDefaults, sortPlayers, shortName, matchScore } from '../model.js';
 import { usName, oppName } from '../fmt.js';
@@ -29,7 +29,7 @@ addStrings({
     'lu.noLineup': 'Continuer sans composition',
     'lu.noLineup.hint': 'Sans composition : pas de rotation automatique ni de serveuse connue.',
     'lu.clear': 'Vider',
-    'lu.need': 'Encore {n} joueuse(s) à placer',
+    'lu.need': 'Encore {n} joueuse à placer|Encore {n} joueuses à placer',
     'lu.ready': 'Composition complète',
     'lu.serves': 'sert',
     'lu.noPlayers': 'Aucune joueuse dans l’effectif. Ajoutez-les dans « Équipe », ou continuez sans composition.',
@@ -54,7 +54,7 @@ addStrings({
     'lu.noLineup': 'Continue without a lineup',
     'lu.noLineup.hint': 'Without a lineup: no automatic rotation and no known server.',
     'lu.clear': 'Clear',
-    'lu.need': '{n} more player(s) to place',
+    'lu.need': '{n} more player to place|{n} more players to place',
     'lu.ready': 'Lineup complete',
     'lu.serves': 'serves',
     'lu.noPlayers': 'No players in the roster. Add them under “Team”, or continue without a lineup.',
@@ -130,7 +130,7 @@ export function mount(root, ctx) {
             <h1>${t(editing ? 'lu.edit' : 'lu.title', { n: state.n })}</h1>
             <p class="sub">${usName(match)} – ${oppName(match)}</p>
           </div>
-          <span class="lu-progress ${missing ? '' : 'ok'}">${missing ? t('lu.need', { n: missing }) : html`${icon('check', 18)} ${t('lu.ready')}`}</span>
+          <span class="lu-progress ${missing ? '' : 'ok'}">${missing ? tn('lu.need', missing) : html`${icon('check', 18)} ${t('lu.ready')}`}</span>
           <button class="btn btn-primary btn-lg" type="button" data-act="start" ${missing ? 'disabled' : ''}>${editing ? t('lu.save') : html`${icon('play', 20)}${t('lu.start')}`}</button>
         </header>
         <div class="lu-body">

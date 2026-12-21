@@ -31,10 +31,49 @@ export async function offlineStatus() {
   }
 }
 
+let applyWaiting = null; // set once a new version is downloaded and waiting to be switched on
+let lastCheck = Date.now();
+const CHECK_EVERY = 15 * 60 * 1000;
+
+/** True when a new version is downloaded and only waits for the coach's go-ahead. */
+export const updateReady = () => !!applyWaiting;
+/** Switches to the downloaded version and reloads the app. */
+export const applyUpdate = () => applyWaiting && applyWaiting();
+
 /**
- * onReady()        the app has just been stored for the first time
- * onUpdate(apply)  a new version is downloaded; apply() switches to it and reloads.
- *                  Never applied on its own: a reload in the middle of a rally would be rude.
+ * Asks the site whether a newer version exists and downloads it.
+ * 'ready'    a new version is downloaded (see applyUpdate)
+ * 'current'  this is the latest version
+ * 'offline'  the site could not be reached
+ * 'none'     the app is not stored on this tablet (nothing to update)
+ */
+export async function checkForUpdate() {
+  if (!supported() || devOff()) return 'none';
+  if (applyWaiting) return 'ready';
+  let reg;
+  try {
+    reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) return 'none';
+    lastCheck = Date.now();
+    await reg.update();
+  } catch (err) {
+    return 'offline';
+  }
+  if (reg.waiting) return 'ready';
+  const worker = reg.installing;
+  if (!worker) return 'current';
+  return new Promise((resolve) => {
+    worker.addEventListener('statechange', () => {
+      if (worker.state === 'installed') resolve('ready');
+      else if (worker.state === 'redundant') resolve('offline'); // a file failed to download
+    });
+  });
+}
+
+/**
+ * onReady()   the app has just been stored for the first time
+ * onUpdate()  a new version is downloaded; applyUpdate() switches to it and reloads.
+ *             Never applied on its own: a reload in the middle of a rally would be rude.
  */
 export async function registerOffline({ onReady, onUpdate } = {}) {
   if (!supported()) return;
@@ -49,31 +88,33 @@ export async function registerOffline({ onReady, onUpdate } = {}) {
       if (applying) location.reload();
     });
     const reg = await navigator.serviceWorker.register('sw.js');
+    const waitingIs = (worker) => {
+      applyWaiting = () => {
+        applying = true;
+        worker.postMessage('skipWaiting');
+      };
+      onUpdate && onUpdate();
+    };
     const watch = (worker) => {
       if (!worker) return;
       worker.addEventListener('statechange', () => {
-        if (worker.state === 'installed' && navigator.serviceWorker.controller && !first) {
-          onUpdate &&
-            onUpdate(() => {
-              applying = true;
-              worker.postMessage('skipWaiting');
-            });
-        } else if (worker.state === 'activated' && first) {
-          onReady && onReady();
-        }
+        if (worker.state === 'installed' && navigator.serviceWorker.controller && !first) waitingIs(worker);
+        else if (worker.state === 'activated' && first) onReady && onReady();
       });
     };
     watch(reg.installing);
     reg.addEventListener('updatefound', () => watch(reg.installing));
     // a version downloaded during an earlier visit and still waiting
-    if (reg.waiting && navigator.serviceWorker.controller) {
-      const w = reg.waiting;
-      onUpdate &&
-        onUpdate(() => {
-          applying = true;
-          w.postMessage('skipWaiting');
-        });
-    }
+    if (reg.waiting && navigator.serviceWorker.controller) waitingIs(reg.waiting);
+
+    // An installed app is usually brought back from the background, not restarted, and a
+    // browser only looks for a new version when a page loads: look when the app comes back.
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible' || applyWaiting || navigator.onLine === false) return;
+      if (Date.now() - lastCheck < CHECK_EVERY) return;
+      lastCheck = Date.now();
+      reg.update().catch(() => {});
+    });
   } catch (err) {
     console.warn('Offline mode not available', err);
   }
