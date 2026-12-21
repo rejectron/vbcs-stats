@@ -2,11 +2,10 @@
 import { store } from '../store.js';
 import { t, addStrings, setLang, getLang } from '../i18n.js';
 import { html, on, icon, toast, confirmDialog } from '../ui.js';
-import { exportBackup, pickAndImport } from '../io.js';
 import { loadDemo } from './home.js';
-import { offlineStatus } from '../offline.js';
+import { offlineStatus, isStandalone } from '../offline.js';
 
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.1.0';
 
 addStrings({
   fr: {
@@ -16,15 +15,10 @@ addStrings({
     'set.coach.hint': 'Ajouté aux fichiers exportés, pour savoir qui a suivi le match.',
     'set.coach.ph': 'p. ex. Marie',
     'set.data': 'Données',
-    'set.data.text': 'Tout est enregistré sur cette tablette uniquement : rien n’est envoyé sur Internet. Faites une sauvegarde de temps en temps, et avant de changer de tablette.',
-    'set.data.count': '{m} match(s) · {t} équipe(s)',
-    'set.export': 'Exporter une sauvegarde',
-    'set.import': 'Importer un fichier',
-    'set.storage.ok': 'Stockage protégé par le navigateur',
-    'set.storage.no': 'Stockage standard : pensez aux sauvegardes',
-    'set.storage.mem': 'Stockage indisponible (navigation privée ?) : rien ne sera conservé',
+    'set.data.text': 'Export, import, sauvegarde et suppression des matchs se font dans l’onglet Données.',
+    'set.data.open': 'Ouvrir Données',
     'set.share': 'Partager un match avec l’autre coach',
-    'set.share.text': 'Ouvrez le match, touchez « Exporter », puis envoyez le fichier par AirDrop, WhatsApp ou e-mail. L’autre coach le rouvre ici avec « Importer » : le match, ses points et l’effectif arrivent d’un coup.',
+    'set.share.text': 'Onglet Données : cochez un ou plusieurs matchs, touchez « Exporter la sélection », puis envoyez le fichier par AirDrop ou rangez-le dans un dossier iCloud partagé. L’autre coach touche « Importer un fichier » et choisit ce fichier.',
     'set.install': 'Installer sur l’iPad',
     'set.install.1': 'Ouvrez cette page dans Safari.',
     'set.install.2': 'Touchez le bouton Partager, puis « Sur l’écran d’accueil ».',
@@ -51,15 +45,10 @@ addStrings({
     'set.coach.hint': 'Added to exported files, so you know who tracked the match.',
     'set.coach.ph': 'e.g. Marie',
     'set.data': 'Data',
-    'set.data.text': 'Everything is stored on this tablet only: nothing is sent to the Internet. Make a backup from time to time, and before changing tablets.',
-    'set.data.count': '{m} match(es) · {t} team(s)',
-    'set.export': 'Export a backup',
-    'set.import': 'Import a file',
-    'set.storage.ok': 'Storage protected by the browser',
-    'set.storage.no': 'Standard storage: remember to back up',
-    'set.storage.mem': 'Storage unavailable (private browsing?): nothing will be kept',
+    'set.data.text': 'Export, import, backup and deletion of matches are done in the Data tab.',
+    'set.data.open': 'Open Data',
     'set.share': 'Share a match with the other coach',
-    'set.share.text': 'Open the match, tap “Export”, then send the file by AirDrop, WhatsApp or e-mail. The other coach opens it here with “Import”: the match, its points and the roster arrive in one go.',
+    'set.share.text': 'Data tab: tick one or more matches, tap “Export selection”, then send the file by AirDrop or put it in a shared iCloud folder. The other coach taps “Import a file” and picks that file.',
     'set.install': 'Install on the iPad',
     'set.install.1': 'Open this page in Safari.',
     'set.install.2': 'Tap the Share button, then “Add to Home Screen”.',
@@ -81,8 +70,6 @@ addStrings({
   },
 });
 
-const isStandalone = () => window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true;
-
 export function mount(root, ctx) {
   let offline = 'pending';
   let alive = true;
@@ -102,7 +89,6 @@ export function mount(root, ctx) {
 
   function render() {
     const hasDemo = store.teams.some((x) => x.demo) || store.matches.some((m) => m.demo);
-    const storage = store.memoryOnly ? ['bad', 'set.storage.mem'] : store.persisted ? ['good', 'set.storage.ok'] : ['', 'set.storage.no'];
     root.innerHTML = html`
       <header class="page-head"><div class="grow"><h1>${t('set.title')}</h1></div></header>
       <div class="page-body">
@@ -118,14 +104,7 @@ export function mount(root, ctx) {
           <section class="card">
             <div class="card-title">${t('set.data')}</div>
             <p class="st-text">${t('set.data.text')}</p>
-            <div class="row row-wrap st-badges">
-              <span class="badge badge-brand">${t('set.data.count', { m: store.matches.length, t: store.teams.length })}</span>
-              <span class="badge ${storage[0] ? 'badge-' + storage[0] : ''}">${t(storage[1])}</span>
-            </div>
-            <div class="row row-wrap">
-              <button class="btn btn-primary" type="button" data-act="export">${icon('share', 20)}${t('set.export')}</button>
-              <button class="btn btn-white st-outline" type="button" data-act="import">${icon('import', 20)}${t('set.import')}</button>
-            </div>
+            <a class="btn btn-primary" href="#/data">${icon('data', 20)}${t('set.data.open')}</a>
           </section>
 
           <section class="card">
@@ -167,11 +146,6 @@ export function mount(root, ctx) {
       return ctx.refresh();
     }
     switch (b.dataset.act) {
-      case 'export':
-        return exportBackup();
-      case 'import':
-        await pickAndImport();
-        return render();
       case 'demo-load':
         await loadDemo();
         return render();

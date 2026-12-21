@@ -462,7 +462,6 @@ function playerColumns(hasInPlay) {
     n('rec_err', t('ms.col.rec'), c('rec_err'), { group: 'err' }),
     n('att_err', t('ms.col.att'), c('att_err'), { group: 'err' }),
     n('direct_err', t('ms.col.dir'), c('direct_err'), { group: 'err' }),
-    n('block_err', t('ms.col.block'), c('block_err'), { group: 'err' }),
     { ...n('blocked', t('ms.col.blocked'), (p) => p.blocked), cls: 'ms-gstart' },
     {
       key: 'pm',
@@ -692,8 +691,10 @@ export function courtKey() {
     ['block', { to: { x: 0, y: 0 } }],
     ['serve_err', { to: { x: 0, y: 0 } }],
   ];
+  // arrows need room for their length; badges are shown closer so they stay readable
+  const box = (pos) => (pos.from ? '-2 -1.1 4 2.2' : '-1.1 -0.605 2.2 1.21');
   return html`<ul class="ms-key">${items.map(
-    ([type, pos]) => html`<li><svg class="court ms-keysvg" viewBox="-2 -1.1 4 2.2" aria-hidden="true">${raw(markSVG({ id: 'k-' + type, type, ...pos }))}</svg><span>${t('ms.key.' + type)}</span></li>`
+    ([type, pos]) => html`<li><svg class="court ms-keysvg" viewBox="${box(pos)}" aria-hidden="true">${raw(markSVG({ id: 'k-' + type, type, ...pos }))}</svg><span>${t('ms.key.' + type)}</span></li>`
   )}</ul>`;
 }
 

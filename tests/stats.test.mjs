@@ -69,7 +69,7 @@ const byId = (ms, id) => ms.players.find((p) => p.id === id);
 test('summarize derives headline numbers from counts', () => {
   const c = zeroCounts();
   Object.assign(c, { ace: 2, kill: 3, tip: 1, block: 1, opp_serve_err: 2, opp_att_err: 1, opp_direct_err: 1,
-    serve_err: 1, rec_err: 2, att_err: 3, direct_err: 1, block_err: 1, opp_kill: 4, opp_tip: 1, opp_block: 2 });
+    serve_err: 1, rec_err: 2, att_err: 3, direct_err: 2, opp_kill: 4, opp_tip: 1, opp_block: 2 });
   const s = summarize(c);
   assert.equal(s.earned, 7);
   assert.equal(s.gifted, 4);

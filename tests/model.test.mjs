@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import {
   TYPES, META_TYPES, newTeam, newPlayer, newMatch, newSet, makeEvent, replay, setTarget, setWinnerByRules,
   matchScore, nextSetDefaults, benchPlayers, setterPosition, sortPlayers, shortName, currentSet,
+  landingPoint, normalizeMatch, RETIRED_TYPES, OUR_ERROR_TYPES,
 } from '../js/model.js';
-import { flipPoint, zoneOf, arrowPath, markSVG } from '../js/court.js';
+import { flipPoint, zoneOf, arrowPath, markSVG, courtSVG } from '../js/court.js';
 
 const IDS = ['A', 'B', 'C', 'D', 'E', 'F'];
 const E = (type, f) => makeEvent(type, f);
@@ -26,7 +27,7 @@ const mkSet = (match, o = {}, events = []) => {
 test('every event type of TYPES changes the score as declared', () => {
   const winners = {
     ace: 'us', kill: 'us', tip: 'us', block: 'us',
-    serve_err: 'them', rec_err: 'them', att_err: 'them', direct_err: 'them', block_err: 'them',
+    serve_err: 'them', rec_err: 'them', att_err: 'them', direct_err: 'them',
     opp_kill: 'them', opp_tip: 'them', opp_block: 'them',
     opp_serve_err: 'us', opp_att_err: 'us', opp_direct_err: 'us',
     x_serve: null, x_attack: null, x_opp_serve: null, x_opp_attack: null,
@@ -361,4 +362,190 @@ test('court helpers (DOM free)', () => {
   assert.ok(markSVG(E('x_attack', { to: { x: 12, y: 3 } })).includes('inplay'));
   assert.ok(markSVG(E('opp_kill', { to: { x: 2, y: 3 } })).includes('ink-them'));
   assert.ok(markSVG(E('ace', { to: { x: 4, y: 2 } }), { flipped: true }).includes('x="14"'));
+});
+
+/* ───────────── rules added after the first season of use ───────────── */
+
+test('landingPoint: a ball can only land on the side its type allows', () => {
+  const ours = { x: 4, y: 3 };
+  const theirs = { x: 14, y: 3 };
+  // their ace (our reception fault) comes down on our side, never on theirs
+  assert.deepEqual(landingPoint('rec_err', ours), ours);
+  assert.equal(landingPoint('rec_err', theirs), null);
+  // our points come down on their side
+  for (const type of ['ace', 'kill', 'tip', 'block', 'x_serve', 'x_attack']) {
+    assert.deepEqual(landingPoint(type, theirs), theirs, type);
+    assert.equal(landingPoint(type, ours), null, type);
+  }
+  for (const type of ['opp_kill', 'opp_tip', 'opp_block', 'x_opp_serve', 'x_opp_attack']) {
+    assert.deepEqual(landingPoint(type, ours), ours, type);
+    assert.equal(landingPoint(type, theirs), null, type);
+  }
+  // faults can end anywhere: in the net, out on either side
+  for (const type of ['serve_err', 'att_err', 'opp_serve_err', 'opp_att_err']) {
+    assert.deepEqual(landingPoint(type, ours), ours, type);
+    assert.deepEqual(landingPoint(type, theirs), theirs, type);
+  }
+  // out of bounds is fine as long as it is the right side of the net
+  assert.deepEqual(landingPoint('opp_kill', { x: -1.5, y: 10 }), { x: -1.5, y: 10 });
+  // a finger that lands just across the net is pulled back to it, same height
+  assert.deepEqual(landingPoint('rec_err', { x: 9.4, y: 6 }), { x: 8.85, y: 6 });
+  assert.deepEqual(landingPoint('ace', { x: 8.6, y: 2 }), { x: 9.15, y: 2 });
+  assert.equal(landingPoint('rec_err', { x: 9.7, y: 6 }), null);
+});
+
+test('every type that can be placed says where, and only real types are retired into real types', () => {
+  for (const [type, def] of Object.entries(TYPES)) {
+    if (def.land) assert.ok(def.loc && ['us', 'them'].includes(def.land), type);
+    // a point lands on the loser's side
+    if (def.land && def.winner) assert.equal(def.land, def.winner === 'us' ? 'them' : 'us', type);
+  }
+  for (const [old, now] of Object.entries(RETIRED_TYPES)) {
+    assert.equal(TYPES[old], undefined, old);
+    assert.ok(TYPES[now], now);
+  }
+  assert.ok(!OUR_ERROR_TYPES.includes('block_err'));
+});
+
+test('normalizeMatch: "Bloc touché faux" becomes a direct fault, the player keeps it', () => {
+  const m = mkMatch();
+  const s = mkSet(m, {}, [E('kill', { playerId: 'B' }), E('block_err', { playerId: 'C' }), E('ace', { playerId: 'B' })]);
+  m.sets.push(s);
+  assert.equal(normalizeMatch(m), true);
+  assert.deepEqual(s.events.map((e) => e.type), ['kill', 'direct_err', 'ace']);
+  assert.equal(s.events[1].playerId, 'C');
+  const st = replay(s);
+  assert.deepEqual([st.us, st.them], [2, 1]);
+  // running it again changes nothing
+  assert.equal(normalizeMatch(m), false);
+});
+
+test('normalizeMatch: a mark on the impossible side loses its position, not its point', () => {
+  const m = mkMatch();
+  const wrong = E('rec_err', { playerId: 'B', to: { x: 14, y: 4 }, from: { x: 17, y: 4 } });
+  const right = E('rec_err', { playerId: 'C', to: { x: 3, y: 4 } });
+  const fault = E('serve_err', { playerId: 'A', to: { x: 3, y: 4 } }); // a fault may be anywhere
+  const s = mkSet(m, {}, [wrong, right, fault]);
+  m.sets.push(s);
+  assert.equal(normalizeMatch(m), true);
+  assert.equal(wrong.to, undefined);
+  assert.equal(wrong.from, undefined);
+  assert.equal(wrong.playerId, 'B');
+  assert.deepEqual(right.to, { x: 3, y: 4 });
+  assert.deepEqual(fault.to, { x: 3, y: 4 });
+  assert.equal(replay(s).them, 3);
+  assert.equal(normalizeMatch(m), false);
+});
+
+test('normalizeMatch: rallies recorded after the set was won are set aside', () => {
+  const m = mkMatch();
+  const events = [];
+  for (let i = 0; i < 20; i++) events.push(E('opp_kill'));
+  for (let i = 0; i < 25; i++) events.push(E('kill', { playerId: 'B' })); // 25–20: the set is over
+  const late = [E('kill', { playerId: 'C' }), E('x_serve', { playerId: 'A' }), E('opp_kill')];
+  const timeout = E('timeout', { side: 'us' });
+  const s = mkSet(m, {}, [...events, late[0], timeout, late[1], late[2]]);
+  m.sets.push(s);
+  assert.equal(normalizeMatch(m), true);
+  const st = replay(s);
+  assert.deepEqual([st.us, st.them], [25, 20]);
+  assert.deepEqual(s.dropped.map((e) => e.id), late.map((e) => e.id));
+  assert.ok(s.events.includes(timeout)); // bookkeeping stays
+  assert.equal(normalizeMatch(m), false);
+});
+
+test('normalizeMatch: a deuce set runs until two points clear; the deciding set stops at 15', () => {
+  const m = mkMatch({ bestOf: 3 });
+  const deuce = [];
+  for (let i = 0; i < 24; i++) deuce.push(E('kill', { playerId: 'B' }), E('opp_kill'));
+  deuce.push(E('kill', { playerId: 'B' }), E('opp_kill'), E('opp_kill'), E('opp_kill')); // 25–27
+  const s1 = mkSet(m, {}, [...deuce, E('opp_kill')]);
+  m.sets.push(s1);
+  const s2 = mkSet(m, {}, []);
+  m.sets.push(s2);
+  const tie = [];
+  for (let i = 0; i < 15; i++) tie.push(E('kill', { playerId: 'B' }));
+  const s3 = mkSet(m, {}, [...tie, E('kill', { playerId: 'B' })]);
+  m.sets.push(s3);
+  assert.equal(normalizeMatch(m), true);
+  let st = replay(s1);
+  assert.deepEqual([st.us, st.them], [25, 27]);
+  st = replay(s3);
+  assert.deepEqual([st.us, st.them], [15, 0]);
+  assert.equal(s2.dropped, undefined);
+});
+
+test('normalizeMatch leaves a correct match exactly as it was', () => {
+  const m = mkMatch();
+  const s = mkSet(m, {}, [
+    E('ace', { playerId: 'A', to: { x: 13, y: 2 } }),
+    E('rec_err', { playerId: 'B', to: { x: 2, y: 7 } }),
+    E('sub', { out: 'B', in: 'G' }),
+    E('opp_att_err', { to: { x: -1, y: 4 } }),
+  ]);
+  m.sets.push(s);
+  const before = JSON.stringify(m);
+  assert.equal(normalizeMatch(m), false);
+  assert.equal(JSON.stringify(m), before);
+  assert.equal(normalizeMatch({}), false);
+});
+
+test('replay keeps track of who replaced whom', () => {
+  const m = mkMatch();
+  // G comes in for B; later B goes back in for G
+  const s = mkSet(m, {}, [E('kill', { playerId: 'B' }), E('sub', { out: 'B', in: 'G' })]);
+  let st = replay(s);
+  assert.deepEqual(st.links.get('G'), { with: 'B', state: 'in' });
+  assert.deepEqual(st.links.get('B'), { with: 'G', state: 'out' });
+  assert.equal(st.subLog.length, 1);
+  assert.deepEqual({ us: st.subLog[0].us, them: st.subLog[0].them, back: st.subLog[0].back }, { us: 1, them: 0, back: false });
+  assert.ok(st.lineup.includes('G') && !st.lineup.includes('B'));
+
+  s.events.push(E('opp_kill'), E('sub', { out: 'G', in: 'B' }));
+  st = replay(s);
+  assert.equal(st.links.size, 0); // the pair is closed
+  assert.equal(st.subs, 2);
+  assert.equal(st.subLog[1].back, true);
+  assert.deepEqual([st.subLog[1].us, st.subLog[1].them], [1, 1]);
+  assert.ok(st.lineup.includes('B') && !st.lineup.includes('G'));
+});
+
+test('replay: two pairs at once, and a substitute replaced by someone else', () => {
+  const m = mkMatch();
+  m.team.players.push(Object.assign(newPlayer(8, 'Hana', 'OH'), { id: 'H' }));
+  const s = mkSet(m, {}, [E('sub', { out: 'B', in: 'G' }), E('sub', { out: 'C', in: 'H' })]);
+  let st = replay(s);
+  assert.equal(st.links.size, 4);
+  assert.equal(st.links.get('H').with, 'C');
+  assert.equal(st.links.get('B').with, 'G');
+  // G leaves for C, who is not the player she replaced: the old pair B–G no longer holds
+  s.events.push(E('sub', { out: 'H', in: 'C' }), E('sub', { out: 'G', in: 'C' }));
+  st = replay(s);
+  assert.equal(st.subLog[2].back, true);
+  assert.equal(st.links.get('B'), undefined);
+  assert.deepEqual(st.links.get('C'), { with: 'G', state: 'in' });
+  assert.deepEqual(st.links.get('G'), { with: 'C', state: 'out' });
+});
+
+test('court marks: compact badges, and the forbidden side can be dimmed', () => {
+  const ace = markSVG(E('ace', { to: { x: 12, y: 3 } }));
+  assert.ok(ace.includes('<circle class="m-badge"') && ace.includes('>S</text>'));
+  const block = markSVG(E('block', { to: { x: 10, y: 3 } }));
+  assert.ok(block.includes('<rect class="m-badge"') && block.includes('>B</text>'));
+  const tip = markSVG(E('tip', { to: { x: 10, y: 3 } }));
+  assert.ok(tip.includes('<path class="m-badge"') && tip.includes('>F</text>'));
+  // in play: the bare letter, no badge
+  const serve = markSVG(E('x_serve', { to: { x: 12, y: 3 } }));
+  assert.ok(serve.includes('m-sym') && !serve.includes('m-badge'));
+  assert.ok(markSVG(E('serve_err', { to: { x: 19, y: 3 } })).includes('m-cross'));
+  // the badge is clearly smaller than the 1.24 m ring it replaces
+  assert.ok(Number(/r="([\d.]+)"/.exec(ace)[1]) <= 0.42);
+
+  const plain = courtSVG({});
+  assert.ok(!plain.includes('c-deny'));
+  // we are on the left: "only our side" dims the right half, and the other way round
+  assert.ok(/class="c-deny" x="9"/.test(courtSVG({ only: 'us' })));
+  assert.ok(/class="c-deny" x="-2.4"/.test(courtSVG({ only: 'them' })));
+  assert.ok(/class="c-deny" x="-2.4"/.test(courtSVG({ only: 'us', flipped: true })));
+  assert.ok(/class="c-deny" x="9"/.test(courtSVG({ only: 'them', flipped: true })));
 });

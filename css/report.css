@@ -261,10 +261,33 @@
 }
 
 /* courts: small multiples */
+/* courts: as wide as the page, two per page */
 .rp-courts {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 16px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.rp-courts .ms-fig figcaption {
+  font-size: 14px;
+  margin-bottom: 3px;
+}
+.rp-sheet .ms-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 13px;
+  margin: 0 0 6px;
+  padding: 0;
+}
+.rp-sheet .ms-key li {
+  min-height: 0;
+  gap: 4px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.rp-sheet .ms-key svg.ms-keysvg {
+  width: 33px;
+  height: 18px;
+  border-radius: 4px;
 }
 .rp-courts .ms-fig {
   break-inside: avoid;

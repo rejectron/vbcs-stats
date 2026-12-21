@@ -3,7 +3,7 @@
  * Vocabulary
  *   counts      { [eventType]: number } for every key of TYPES
  *   our points  earned = ace + kill + tip + block; given to us = opponent faults
- *   our faults  serve_err + rec_err + att_err + direct_err + block_err (the paper's "Nos fautes")
+ *   our faults  serve_err + rec_err + att_err + direct_err (the paper's "Nos fautes", without "Bloc touché faux")
  *   blocked     opp_block: our attack stuffed by their block (a lost point, not a "faute")
  */
 import {

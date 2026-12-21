@@ -16,6 +16,7 @@ import {
   setNotesList,
   playerTable,
   courtFigure,
+  courtKey,
   scoreChart,
   chartLegend,
   rotationsTable,
@@ -32,6 +33,7 @@ addStrings({
     'rp.help': 'Dans l’aperçu d’impression, écartez deux doigts sur la page pour l’ouvrir en PDF, puis Partager.',
     'rp.title': 'Rapport de match',
     'rp.courts': 'Où sont tombées les balles',
+    'rp.courts.more': 'Où sont tombées les balles (suite)',
     'rp.progress': 'Évolution du score',
     'rp.notes.none': 'Aucune remarque.',
     'rp.footer': 'VBCS Stats · {name} · page {n}',
@@ -44,6 +46,7 @@ addStrings({
     'rp.help': 'In the print preview, pinch outwards on the page to open it as a PDF, then tap Share.',
     'rp.title': 'Match report',
     'rp.courts': 'Where the balls landed',
+    'rp.courts.more': 'Where the balls landed (continued)',
     'rp.progress': 'Score progression',
     'rp.notes.none': 'No remarks.',
     'rp.footer': 'VBCS Stats · {name} · page {n}',
@@ -90,6 +93,11 @@ export function mount(root, ctx) {
     sheets = html`<article class="rp-sheet">${header}${emptyState(t('ms.empty.title'), t('ms.empty.text'))}${footer()}</article>`;
   } else {
     const rot = rotationsTable(ms, match);
+    // Courts span the full width of the page, two to a page: one per set, then the whole match.
+    const courts = match.sets.map((st) => courtFigure(match, ms.marks.filter((m) => m.set === st.n), { title: t('ms.fig.set', { n: st.n }) }));
+    if (match.sets.length > 1) courts.push(courtFigure(match, ms.marks, { title: t('ms.fig.match'), cls: 'rp-fig-match' }));
+    const courtPages = [];
+    for (let i = 0; i < courts.length; i += 2) courtPages.push(courts.slice(i, i + 2));
     sheets = html`
       <article class="rp-sheet">
         ${header}
@@ -106,16 +114,12 @@ export function mount(root, ctx) {
         ${rot ? block(t('ms.rot.title'), rot) : ''}
         ${footer()}
       </article>
-      <article class="rp-sheet">
-        ${block(
-          t('rp.courts'),
-          html`<div class="rp-courts">
-            ${match.sets.map((s) => courtFigure(match, ms.marks.filter((m) => m.set === s.n), { title: t('ms.fig.set', { n: s.n }) }))}
-            ${match.sets.length > 1 ? courtFigure(match, ms.marks, { title: t('ms.fig.match'), cls: 'rp-fig-match' }) : ''}
-          </div>`
-        )}
-        ${footer()}
-      </article>
+      ${courtPages.map(
+        (pair, i) => html`<article class="rp-sheet rp-sheet-courts">
+          ${block(t(i ? 'rp.courts.more' : 'rp.courts'), html`${i ? '' : courtKey()}<div class="rp-courts">${pair}</div>`)}
+          ${footer()}
+        </article>`
+      )}
       <article class="rp-sheet">
         ${block(
           t('rp.progress'),

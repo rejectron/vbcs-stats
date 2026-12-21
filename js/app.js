@@ -9,6 +9,7 @@ const ROUTES = [
   { re: /^\/$/, load: () => import('./screens/home.js'), rail: 'home' },
   { re: /^\/season$/, load: () => import('./screens/season.js'), rail: 'season' },
   { re: /^\/team$/, load: () => import('./screens/team.js'), rail: 'team' },
+  { re: /^\/data$/, load: () => import('./screens/data.js'), rail: 'data' },
   { re: /^\/settings$/, load: () => import('./screens/settings.js'), rail: 'settings' },
   { re: /^\/match\/([^/]+)$/, load: () => import('./screens/matchstats.js'), rail: 'home' },
   { re: /^\/match\/([^/]+)\/lineup$/, load: () => import('./screens/lineup.js') },
@@ -20,6 +21,7 @@ const RAIL = [
   { id: 'home', path: '/', icon: 'list', label: 'nav.matches' },
   { id: 'season', path: '/season', icon: 'trend', label: 'nav.season' },
   { id: 'team', path: '/team', icon: 'users', label: 'nav.team' },
+  { id: 'data', path: '/data', icon: 'data', label: 'nav.data' },
   { id: 'settings', path: '/settings', icon: 'sliders', label: 'nav.settings' },
 ];
 

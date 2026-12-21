@@ -154,7 +154,7 @@ addStrings({
 
 /* ───────────── helpers ───────────── */
 
-const FAULTS = OUR_ERROR_TYPES; // five categories, paper order
+const FAULTS = OUR_ERROR_TYPES; // paper order
 const isNum = (v) => typeof v === 'number' && isFinite(v);
 const div = (a, b) => (b > 0 ? a / b : null);
 
@@ -541,8 +541,8 @@ export function renderPlayerChart(season, p) {
 }
 
 addStrings({
-  fr: { 'ss.fc.serve_err': 'Serv.', 'ss.fc.rec_err': 'Réc.', 'ss.fc.att_err': 'Att.', 'ss.fc.direct_err': 'Dir.', 'ss.fc.block_err': 'Bloc' },
-  en: { 'ss.fc.serve_err': 'Serve', 'ss.fc.rec_err': 'Rec.', 'ss.fc.att_err': 'Att.', 'ss.fc.direct_err': 'Direct', 'ss.fc.block_err': 'Block' },
+  fr: { 'ss.fc.serve_err': 'Serv.', 'ss.fc.rec_err': 'Réc.', 'ss.fc.att_err': 'Att.', 'ss.fc.direct_err': 'Dir.' },
+  en: { 'ss.fc.serve_err': 'Serve', 'ss.fc.rec_err': 'Rec.', 'ss.fc.att_err': 'Att.', 'ss.fc.direct_err': 'Direct' },
 });
 addStrings({
   fr: { 'ss.scope.all': 'Toutes ses équipes', 'ss.scope.hint': 'Cette joueuse joue aussi dans une autre équipe.' },

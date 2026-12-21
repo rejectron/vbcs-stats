@@ -1,9 +1,10 @@
 /* VBCS Stats — matches list (home) and "new match". */
 import { store } from '../store.js';
 import { t, addStrings, getLang } from '../i18n.js';
-import { html, on, icon, toast, openSheet, fmtDate } from '../ui.js';
+import { html, raw, on, icon, toast, openSheet, fmtDate } from '../ui.js';
 import { newMatch, matchScore, todayISO } from '../model.js';
-import { pickAndImport } from '../io.js';
+import { importWithPreview } from '../importer.js';
+import { isIOS, isStandalone } from '../offline.js';
 import { usName, oppName } from '../fmt.js';
 import { demoData } from '../demo.js';
 
@@ -25,6 +26,9 @@ addStrings({
     'home.welcome.team': 'Créer mon équipe',
     'home.welcome.demo': 'Essayer avec une démo',
     'home.welcome.import': 'J’ai reçu un fichier de l’autre coach',
+    'home.safari': '<b>Vous êtes dans Safari.</b> Pour suivre vos matchs, installez l’app : bouton Partager, puis « Sur l’écran d’accueil ». L’app installée a ses propres données, séparées de celles de Safari.',
+    'home.safari.move': 'Transférer mes données',
+    'home.safari.ok': 'Compris',
     'home.empty.title': 'Aucun match pour l’instant',
     'home.empty.text': 'Lancez votre premier match, ou importez celui suivi par l’autre coach.',
     'home.demo.loaded': 'Démo chargée : une équipe et 3 matchs',
@@ -57,6 +61,9 @@ addStrings({
     'home.welcome.team': 'Create my team',
     'home.welcome.demo': 'Try it with demo data',
     'home.welcome.import': 'I received a file from the other coach',
+    'home.safari': '<b>You are in Safari.</b> To track your matches, install the app: Share button, then “Add to Home Screen”. The installed app has its own data, separate from Safari’s.',
+    'home.safari.move': 'Move my data',
+    'home.safari.ok': 'Got it',
     'home.empty.title': 'No match yet',
     'home.empty.text': 'Start your first match, or import the one tracked by the other coach.',
     'home.demo.loaded': 'Demo loaded: one team and 3 matches',
@@ -189,13 +196,17 @@ export function mount(root, ctx) {
     } else {
       body = html`<div class="grid mc-grid">${matches.map(matchCard)}</div>`;
     }
+    const note = isIOS() && !isStandalone() && !store.settings.hideBrowserNote
+      ? html`<div class="dt-browser-note"><p>${raw(t('home.safari'))}</p>
+          <div class="row"><a class="btn btn-sm btn-white" href="#/data">${t('home.safari.move')}</a><button class="btn btn-sm btn-ghost" type="button" data-act="hide-note">${t('home.safari.ok')}</button></div></div>`
+      : '';
     root.innerHTML = html`
       <header class="page-head">
         <div class="grow"><h1>${t('home.title')}</h1>${matches.length ? html`<p class="sub">${t('home.sub', { n: matches.length })}</p>` : ''}</div>
         <button class="btn btn-white" type="button" data-act="import">${icon('import', 20)}${t('home.import')}</button>
         <button class="btn btn-primary" type="button" data-act="new">${icon('plus', 20)}${t('home.new')}</button>
       </header>
-      <div class="page-body">${body}</div>`;
+      <div class="page-body">${note}${body}</div>`;
   }
 
   const off = on(root, 'click', '[data-act]', async (e, b) => {
@@ -204,9 +215,12 @@ export function mount(root, ctx) {
       if (!store.teams.length) return ctx.navigate('/team');
       openNewMatch(ctx);
     } else if (a === 'import') {
-      const res = await pickAndImport();
+      const res = await importWithPreview();
       if (res?.kind === 'match') ctx.navigate(`/match/${res.matchId}`);
       else render();
+    } else if (a === 'hide-note') {
+      await store.saveSettings({ hideBrowserNote: true });
+      render();
     } else if (a === 'demo') {
       await loadDemo();
       render();

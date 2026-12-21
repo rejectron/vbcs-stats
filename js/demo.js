@@ -100,8 +100,8 @@ export function demoMatch(team, { opponent, date, place = 'Salle Omnisports', se
         else ev(set, type, {});
       } else {
         const type = pick(r, st.serving === 'us'
-          ? [['serve_err', 22], ['opp_kill', 40], ['opp_tip', 8], ['opp_block', 8], ['att_err', 12], ['direct_err', 6], ['block_err', 6]]
-          : [['rec_err', 16], ['opp_kill', 34], ['opp_tip', 8], ['opp_block', 10], ['att_err', 16], ['direct_err', 8], ['block_err', 8]]);
+          ? [['serve_err', 22], ['opp_kill', 40], ['opp_tip', 8], ['opp_block', 8], ['att_err', 12], ['direct_err', 12]]
+          : [['rec_err', 16], ['opp_kill', 34], ['opp_tip', 8], ['opp_block', 10], ['att_err', 16], ['direct_err', 16]]);
         if (type === 'serve_err') ev(set, type, r() < 0.7 ? { playerId: court[0], to: r() < 0.4 ? { x: round(8.7 + r() * 0.3), y: round(1 + r() * 7) } : outThem() } : { playerId: court[0] });
         else if (type === 'rec_err') ev(set, type, { playerId: receiver(), to: onUs() });
         else if (type === 'opp_kill') ev(set, type, r() < 0.7 ? { from: hitFromThem(), to: onUs() } : { to: onUs() });

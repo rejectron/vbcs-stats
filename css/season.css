@@ -4,7 +4,6 @@
   --ss-f2: #ef8354; /* réception */
   --ss-f3: #d6456b; /* attaque */
   --ss-f4: #9c3d9e; /* directe */
-  --ss-f5: #5b4bb7; /* bloc touché faux */
 }
 .ss-team { flex: none; width: auto; min-width: 200px; max-width: 300px; }
 .ss-body > * + * { margin-top: 18px; }

@@ -424,10 +424,36 @@
   font-size: 20px;
   line-height: 1;
 }
-.gl-ring {
-  border: 2.4px solid currentColor;
+/* same badges as on the court: disc = serve, square = block, diamond = feinte */
+.gl-badge {
+  width: 26px;
+  height: 26px;
+  background: currentColor;
+  font-size: 15px;
+}
+.gl-badge b {
+  color: #fff;
+  font-weight: 800;
+}
+.gl-disc {
   border-radius: 50%;
-  font-size: 16px;
+}
+.gl-square {
+  border-radius: 7px;
+}
+.gl-diamond {
+  width: 22px;
+  height: 22px;
+  margin: 2px 4px;
+  border-radius: 4px;
+  transform: rotate(45deg);
+}
+.gl-diamond b {
+  transform: rotate(-45deg);
+}
+.act.active .gl-badge b,
+.lv-status-gl .gl-badge b {
+  color: var(--ink);
 }
 .gl-x {
   font-size: 16px;
@@ -449,6 +475,25 @@
   width: 24px;
   height: 24px;
   font-size: 16px;
+}
+/* a tap on a locked button points at the banner that explains why */
+.lv-foot.nudge .btn {
+  animation: lv-nudge 0.45s ease;
+}
+@keyframes lv-nudge {
+  20% {
+    transform: scale(1.09);
+  }
+  45% {
+    transform: scale(0.97);
+  }
+  70% {
+    transform: scale(1.05);
+  }
+}
+/* once the set is won, nothing more can be scored */
+.set-over .lv-panel .act {
+  opacity: 0.38;
 }
 .act-small .gl-arrow {
   width: 28px;
@@ -547,6 +592,15 @@
   font-size: 13.5px;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.lv-status-ok {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--good-soft);
+  color: var(--good-ink);
 }
 .lv-status-gl {
   color: var(--gold);
@@ -721,6 +775,30 @@
 .pl-serving {
   border-color: var(--gold);
 }
+/* open substitution: the number of the player she is paired with */
+.pl-link {
+  position: absolute;
+  right: -5px;
+  bottom: -6px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 20px;
+  padding: 0 6px 0 4px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: #fff;
+  font-family: var(--font-round);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: 0 1px 3px rgba(15, 27, 45, 0.3);
+}
+.pl-small .pl-link {
+  top: -7px;
+  bottom: auto;
+}
 .pl-small {
   height: 46px;
   padding: 0 8px;
@@ -766,6 +844,75 @@
 }
 .pl-pick {
   height: 72px;
+}
+.pl-pickname {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pl-note {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pl-note .ico {
+  flex: none;
+}
+.pl-back {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+.pl-note-back {
+  color: var(--brand);
+  font-weight: 800;
+}
+/* the set's substitutions, under the choice */
+.sub-log {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.sub-log-title {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 750;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.sub-log ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+.sub-log li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 15px;
+}
+.sub-log-score {
+  flex: none;
+  min-width: 52px;
+  font-weight: 700;
+  color: var(--ink-3);
+}
+.sub-log em {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--brand);
 }
 /* the six on court: number above the name, so names are never cut */
 .pl-rot .pl {
@@ -992,5 +1139,35 @@
     position: sticky;
     bottom: 0;
     background: var(--bg);
+  }
+}
+
+/* ───────────── short screens: Safari with its toolbars, split view ───────────── */
+@media (min-width: 1001px) and (max-height: 740px) {
+  .lv-top {
+    height: calc(64px + var(--safe-t));
+  }
+  .lv-main {
+    padding-top: 8px;
+  }
+  .lv-panel {
+    gap: 6px;
+    padding: 8px 10px 10px;
+  }
+  .lv-panel-title {
+    font-size: 16px;
+  }
+  .act {
+    min-height: 44px;
+  }
+  .act-big {
+    min-height: 62px;
+    gap: 3px;
+  }
+  .act-small {
+    min-height: 40px;
+  }
+  .lv-foot {
+    height: calc(52px + var(--safe-b));
   }
 }

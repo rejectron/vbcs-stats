@@ -803,7 +803,7 @@ svg.court {
 .court .m-stroke {
   fill: none;
   stroke: var(--ink-c);
-  stroke-width: 0.15;
+  stroke-width: 0.14;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -818,51 +818,78 @@ svg.court {
 .court .m-dot {
   fill: var(--ink-c);
   stroke: #fff;
-  stroke-width: 0.09;
+  stroke-width: 0.08;
 }
 .court .m-ring {
   fill: #fff;
   stroke: var(--ink-c);
-  stroke-width: 0.11;
+  stroke-width: 0.1;
 }
-.court .m-ringbg {
+/* scored touch: a filled badge (disc = serve, square = block, diamond = feinte) */
+.court .m-badge {
+  fill: var(--ink-c);
+  stroke: #fff;
+  stroke-width: 0.07;
+  stroke-linejoin: round;
+}
+.court .m-letter {
+  font-family: var(--font-round);
+  font-size: 0.54px;
+  font-weight: 800;
   fill: #fff;
-  stroke: var(--ink-c);
-  stroke-width: 0.12;
 }
+/* ball in play: the bare letter */
 .court .m-sym {
   font-family: var(--font-round);
-  font-size: 0.86px;
+  font-size: 0.66px;
   font-weight: 800;
   fill: var(--ink-c);
   paint-order: stroke;
   stroke: #fff;
-  stroke-width: 0.16px;
+  stroke-width: 0.15px;
   stroke-linejoin: round;
 }
-.court .m-ringbg + .m-sym {
-  stroke: none;
+.court .m-cross,
+.court .m-cross-bg {
+  fill: none;
+  stroke: var(--ink-c);
+  stroke-width: 0.13;
+  stroke-linecap: round;
+}
+.court .m-cross-bg {
+  stroke: #fff;
+  stroke-width: 0.27;
 }
 .court .m-num {
   font-family: var(--font-round);
-  font-size: 0.56px;
+  font-size: 0.46px;
   font-weight: 800;
   fill: var(--ink);
   paint-order: stroke;
   stroke: #fff;
-  stroke-width: 0.17px;
+  stroke-width: 0.15px;
   stroke-linejoin: round;
 }
 .court .mark.old {
   opacity: 0.38;
 }
-.court .mark.hl .m-ringbg,
+/* the latest mark: a dark outline, so the eye finds it */
+.court .mark.hl .m-badge,
 .court .mark.hl .m-dot,
 .court .mark.hl .m-ring {
+  stroke: var(--ink);
+  stroke-width: 0.1;
+}
+.court .mark.hl .m-stroke:not(.m-thin) {
   stroke-width: 0.2;
 }
-.court .mark.hl .m-stroke {
-  stroke-width: 0.22;
+.court .mark.hl .m-cross {
+  stroke-width: 0.18;
+}
+/* the side of the net where this ball cannot land */
+.court .c-deny {
+  fill: rgba(15, 27, 45, 0.3);
+  pointer-events: none;
 }
 .court .m-preview {
   fill: none;
@@ -876,6 +903,11 @@ svg.court {
   fill: rgba(15, 27, 45, 0.18);
   stroke: var(--ink);
   stroke-width: 0.09;
+}
+.court .m-preview-dot.refused {
+  fill: rgba(224, 49, 49, 0.25);
+  stroke: var(--bad);
+  stroke-dasharray: 0.2 0.14;
 }
 
 /* ───────────── Narrow / portrait tablets ───────────── */

@@ -3,6 +3,8 @@
  * Teams and matches are small, so they are all kept in memory after init().
  */
 
+import { normalizeMatch } from './model.js';
+
 const DB_NAME = 'vbcs-stats';
 const DB_VERSION = 1;
 
@@ -55,6 +57,12 @@ export const store = {
       this.matches = (await tx('matches', 'readonly', (s) => s.getAll())) || [];
       const saved = await tx('kv', 'readonly', (s) => s.get('settings'));
       if (saved) Object.assign(this.settings, saved);
+      // Matches recorded with an earlier version of the app follow today's rules
+      // from now on. Their date stamp is kept, so they do not look "newer" than
+      // the same match on the other coach's tablet.
+      for (const m of this.matches) {
+        if (normalizeMatch(m)) await tx('matches', 'readwrite', (s) => s.put(m));
+      }
     } catch (err) {
       console.warn('Storage unavailable, data will not be kept', err);
       memoryOnly = true;

@@ -9,7 +9,7 @@
 import { store } from '../store.js';
 import { t, addStrings } from '../i18n.js';
 import { html, on, icon, toast, hideToast, openSheet, confirmDialog } from '../ui.js';
-import { TYPES, replay, currentSet, makeEvent, setWinnerByRules, matchScore, playerById, shortName, benchPlayers, sortPlayers, OUR_POINT_TYPES, OUR_ERROR_TYPES } from '../model.js';
+import { TYPES, replay, currentSet, makeEvent, setWinnerByRules, matchScore, playerById, shortName, benchPlayers, sortPlayers, landingPoint, OUR_POINT_TYPES, OUR_ERROR_TYPES } from '../model.js';
 import { courtSVG, attachCourtInput } from '../court.js';
 import { eventText, playerTag, usName, oppName } from '../fmt.js';
 
@@ -22,8 +22,21 @@ addStrings({
     'live.inplay': 'En jeu · sans point',
     'live.who': '{action} — qui ?',
     'live.who.server': '{action} — qui a servi ?',
+    'live.who.opp_ace': 'Ace adverse — qui était à la réception ?',
+    'live.who.opp_block': 'Bloc adverse — qui attaquait ?',
+    'live.who.none': 'sinon « {unknown} »',
     'live.where': 'Où le ballon est-il tombé ?',
     'live.where.sub': 'Touchez le terrain · ou glissez du frappeur au point d’impact',
+    'live.where.side': 'Dans le camp de {name}',
+    'live.where.wrong': 'Ce ballon tombe dans le camp de {name}.',
+    'live.placed': 'Placé',
+    'live.placed.sub': 'touchez à nouveau le terrain pour corriger',
+    'live.sub.for': 'entrée pour {name}',
+    'live.sub.by': 'remplacée par {name}',
+    'live.sub.back': 'Retour',
+    'live.sub.log': 'Changements de ce set',
+    'live.sub.line': '{in} pour {out}',
+    'live.sub.backNote': 'retour',
     'live.undo': 'Annuler',
     'live.undone': 'Annulé : {what}',
     'live.nothingToUndo': 'Rien à annuler',
@@ -83,8 +96,21 @@ addStrings({
     'live.inplay': 'In play · no point',
     'live.who': '{action} — who?',
     'live.who.server': '{action} — who served?',
+    'live.who.opp_ace': 'Their ace — who was receiving?',
+    'live.who.opp_block': 'Their block — who was attacking?',
+    'live.who.none': 'or “{unknown}”',
     'live.where': 'Where did the ball land?',
     'live.where.sub': 'Tap the court · or drag from the hitter to the landing spot',
+    'live.where.side': 'On {name}’s side',
+    'live.where.wrong': 'This ball lands on {name}’s side.',
+    'live.placed': 'Placed',
+    'live.placed.sub': 'tap the court again to correct',
+    'live.sub.for': 'in for {name}',
+    'live.sub.by': 'replaced by {name}',
+    'live.sub.back': 'Back in',
+    'live.sub.log': 'Substitutions this set',
+    'live.sub.line': '{in} for {out}',
+    'live.sub.backNote': 'back',
     'live.undo': 'Undo',
     'live.undone': 'Undone: {what}',
     'live.nothingToUndo': 'Nothing to undo',
@@ -141,7 +167,7 @@ addStrings({
 /* Buttons of each panel. 'opp_ace' is the same event as our reception fault. */
 const ALIAS = { opp_ace: 'rec_err' };
 const PANEL = {
-  us: { pts: ['ace', 'kill', 'tip', 'block'], err: ['serve_err', 'rec_err', 'att_err', 'direct_err', 'block_err'], extra: ['x_serve', 'x_attack'] },
+  us: { pts: ['ace', 'kill', 'tip', 'block'], err: ['serve_err', 'rec_err', 'att_err', 'direct_err'], extra: ['x_serve', 'x_attack'] },
   them: { pts: ['opp_ace', 'opp_kill', 'opp_tip', 'opp_block'], err: ['opp_serve_err', 'opp_att_err', 'opp_direct_err'], extra: ['x_opp_serve', 'x_opp_attack'] },
 };
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
@@ -150,14 +176,18 @@ const ARROW = (double) =>
   html`<svg viewBox="0 0 30 16" width="30" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <path d="M2 8h25M21 2.500l6 5.500-6 5.500"/>${double ? html`<path d="M14 2.500l6 5.500-6 5.500"/>` : ''}</svg>`;
 
-/** The paper sheet's symbols, reused on the buttons. */
+/** Substitutions allowed per set under the rules; shown as a counter, never enforced. */
+const MAX_SUBS = 6;
+
+/** The same symbols as on the court: a filled badge when the action scores. */
+const BADGE_SHAPE = { S: 'gl-disc', B: 'gl-square', F: 'gl-diamond' };
 function glyph(key) {
   const type = ALIAS[key] || key;
   const def = TYPES[type];
-  if (key === 'opp_ace') return html`<span class="gl gl-ring">S</span>`;
-  if (def.group === 'err') return html`<span class="gl gl-x">✕</span>`;
+  if (def.group === 'err' && key !== 'opp_ace') return html`<span class="gl gl-x">✕</span>`;
   if (def.mark === 'arrow') return html`<span class="gl gl-arrow">${ARROW(def.group === 'pts')}</span>`;
-  return html`<span class="gl ${def.ring ? 'gl-ring' : ''}">${def.mark}</span>`;
+  if (def.winner) return html`<span class="gl gl-badge ${BADGE_SHAPE[def.mark] || 'gl-disc'}"><b>${def.mark}</b></span>`;
+  return html`<span class="gl">${def.mark}</span>`;
 }
 
 export function mount(root, ctx) {
@@ -177,6 +207,7 @@ export function mount(root, ctx) {
   const ui = {
     pending: null, // { key, type } waiting for a player
     placing: null, // event id waiting for a spot on the court
+    adjust: null, // event id just placed: for a few seconds, a new tap moves it
     lastId: null,
     ignoreSetEnd: false,
     ignoreSwitch: false,
@@ -216,6 +247,7 @@ export function mount(root, ctx) {
     el.live.classList.toggle('side-right', st.side === 'right');
     el.live.classList.toggle('picking', !!ui.pending);
     el.live.classList.toggle('placing', !!ui.placing);
+    el.live.classList.toggle('set-over', !!setWinnerByRules(match, set, st));
     renderTop(opts);
     renderPanel('us');
     renderPanel('them');
@@ -293,14 +325,19 @@ export function mount(root, ctx) {
       <div class="act-extras">${p.extra.map((k) => actionButton(k, c, 'small'))}</div>`;
   }
 
+  /** The event the next tap on the court belongs to, if any. */
+  const placingEvent = () => set.events.find((e) => e.id === (ui.placing || ui.adjust)) || null;
+
   function renderCourt() {
+    const waiting = ui.placing ? placingEvent() : null;
     el.court.innerHTML = courtSVG({
       flipped: st.side === 'right',
       names,
       marks: set.events,
       numberOf,
-      highlightId: ui.placing || ui.lastId,
+      highlightId: ui.placing || ui.adjust || ui.lastId,
       fadeOld: true,
+      only: (waiting && TYPES[waiting.type]?.land) || null,
     });
   }
 
@@ -309,21 +346,35 @@ export function mount(root, ctx) {
     const pending = ui.pending;
     if (pending) {
       const key = pending.key === 'opp_ace' ? 'opp_ace' : pending.type;
+      // their ace and their block are charged to one of ours: say which one is meant
+      const special = key === 'opp_ace' || key === 'opp_block';
+      const ask = special ? 'live.who.' + key : TYPES[pending.type].player === 'server' ? 'live.who.server' : 'live.who';
       el.status.className = 'lv-status lv-status-ask';
       el.status.innerHTML = html`
         <span class="lv-status-gl">${glyph(pending.key)}</span>
-        <strong>${t(TYPES[pending.type].player === 'server' ? 'live.who.server' : 'live.who', { action: t('type.' + key) })}</strong>
+        <strong>${t(ask, { action: t('type.' + key) })}</strong>
+        ${special ? html`<span class="lv-status-sub">${t('live.who.none', { unknown: t('common.unknown') })}</span>` : ''}
         <span class="grow"></span>
         <button class="btn btn-sm btn-ghost-light" type="button" data-act="cancel-pick">${t('common.cancel')}</button>`;
       return;
     }
     if (ui.placing) {
+      const land = TYPES[placingEvent()?.type]?.land;
       el.status.className = 'lv-status lv-status-ask lv-status-place';
       el.status.innerHTML = html`
         <span class="lv-status-gl">${icon('pin', 22)}</span>
-        <strong>${t('live.where')}</strong><span class="lv-status-sub">${t('live.where.sub')}</span>
+        <strong>${t('live.where')}</strong><span class="lv-status-sub">${land ? t('live.where.side', { name: names[land] }) : t('live.where.sub')}</span>
         <span class="grow"></span>
         <button class="btn btn-sm btn-ghost-light" type="button" data-act="skip-place">${t('common.skip')}</button>`;
+      return;
+    }
+    if (ui.adjust) {
+      el.status.className = 'lv-status lv-status-placed';
+      el.status.innerHTML = html`
+        <span class="lv-status-ok">${icon('check', 18)}</span>
+        <span><strong>${t('live.placed')}</strong> · ${t('live.placed.sub')}</span>
+        <span class="grow"></span>
+        <span class="lv-status-score num">${t('live.setN', { n: set.n })} · ${st.us} – ${st.them}</span>`;
       return;
     }
     const server = st.serving === 'us' ? (st.lineup ? playerTag(playerById(match, st.lineup[0])) : names.us) : names.them;
@@ -351,7 +402,10 @@ export function mount(root, ctx) {
     if (!p) return html`<div class="pl pl-empty"></div>`;
     const serving = slot === 0 && st.serving === 'us';
     const x = tally.get(p.id);
-    return html`<button class="pl ${cls} ${serving ? 'pl-serving' : ''}" type="button" data-act="player" data-player="${p.id}">
+    const link = st.links.get(p.id); // an open substitution: who she came in for / who replaced her
+    const other = link ? playerById(match, link.with) : null;
+    return html`<button class="pl ${cls} ${serving ? 'pl-serving' : ''} ${link ? 'pl-linked' : ''}" type="button" data-act="player" data-player="${p.id}">
+      ${other ? html`<span class="pl-link num" title="${t(link.state === 'in' ? 'live.sub.for' : 'live.sub.by', { name: playerTag(other) })}">${icon('swap', 12)}${other.number !== '' ? other.number : shortName(other)}</span>` : ''}
       ${slot != null ? html`<span class="pl-slot">${ROMAN[slot]}</span>` : ''}
       ${serving ? html`<span class="pl-ball">${icon('ball', 18)}</span>` : ''}
       <span class="pl-num num">${p.number !== '' ? p.number : '–'}</span>
@@ -375,7 +429,7 @@ export function mount(root, ctx) {
         <div class="lv-side">
           <div class="lv-players-label">
             <span>${t('live.bench')}</span>
-            <button class="btn btn-sm btn-white lv-subbtn" type="button" data-act="sub">${icon('swap', 18)}<span>${t('live.sub')}</span>${st.subs ? html`<span class="badge">${st.subs}</span>` : ''}</button>
+            <button class="btn btn-sm btn-white lv-subbtn" type="button" data-act="sub">${icon('swap', 18)}<span>${t('live.sub')}</span>${st.subs ? html`<span class="badge num">${st.subs}/${MAX_SUBS}</span>` : ''}</button>
           </div>
           <div class="pl-wrap">
             ${(set.liberos || []).map((pid) => chip(P(pid), { cls: 'pl-small pl-libero', tally }))}
@@ -444,9 +498,20 @@ export function mount(root, ctx) {
     const type = ALIAS[key] || key;
     const def = TYPES[type];
     ui.placing = null;
+    stopAdjust();
     if (ui.pending?.key === key) {
       ui.pending = null;
       return update();
+    }
+    // 25 with two points clear (or 15 in the deciding set): nothing more can be scored
+    if (setWinnerByRules(match, set, st)) {
+      ui.pending = null;
+      update();
+      // the banner already says what to do: make it move instead of covering it with a message
+      el.foot.classList.remove('nudge');
+      void el.foot.offsetWidth; // restart the animation
+      el.foot.classList.add('nudge');
+      return;
     }
     if (def.player === 'server' && st.lineup && st.serving === 'us') return commit(type, { playerId: st.lineup[0] });
     if (def.player) {
@@ -459,6 +524,7 @@ export function mount(root, ctx) {
   function commit(type, fields) {
     const ev = makeEvent(type, fields);
     set.events.push(ev);
+    stopAdjust();
     ui.pending = null;
     ui.lastId = ev.id;
     ui.placing = TYPES[type].loc ? ev.id : null;
@@ -470,6 +536,7 @@ export function mount(root, ctx) {
 
   function addMeta(type, fields, message) {
     set.events.push(makeEvent(type, fields));
+    stopAdjust();
     ui.pending = null;
     ui.placing = null;
     save();
@@ -480,6 +547,7 @@ export function mount(root, ctx) {
   function undo() {
     const ev = set.events.pop();
     if (!ev) return toast(t('live.nothingToUndo'));
+    stopAdjust();
     ui.pending = null;
     ui.placing = null;
     ui.lastId = null;
@@ -489,16 +557,41 @@ export function mount(root, ctx) {
     toast(t('live.undone', { what: eventText(ev, match) }));
   }
 
+  /* After a mark is placed, a second tap within a few seconds moves it: the
+   * natural way to correct a finger that landed a little off. */
+  let adjustTimer = null;
+  function startAdjust(evId) {
+    clearTimeout(adjustTimer);
+    ui.adjust = evId;
+    adjustTimer = setTimeout(() => {
+      ui.adjust = null;
+      renderStatus();
+    }, 5000);
+  }
+  function stopAdjust() {
+    clearTimeout(adjustTimer);
+    ui.adjust = null;
+  }
+
   function place({ from, to }) {
-    const ev = set.events.find((e) => e.id === ui.placing);
-    ui.placing = null;
-    if (ev) {
-      ev.to = to;
-      if (from) ev.from = from;
-      else delete ev.from;
-      ui.lastId = ev.id;
-      save();
+    const ev = placingEvent();
+    if (!ev) {
+      ui.placing = null;
+      stopAdjust();
+      return update();
     }
+    const spot = landingPoint(ev.type, to);
+    if (!spot) {
+      // wrong side of the net for this ball: keep waiting for a valid spot
+      return toast(t('live.where.wrong', { name: names[TYPES[ev.type].land] }), { tone: 'bad' });
+    }
+    ev.to = spot;
+    if (from) ev.from = from;
+    else delete ev.from;
+    ui.placing = null;
+    ui.lastId = ev.id;
+    startAdjust(ev.id);
+    save();
     update();
   }
 
@@ -522,16 +615,38 @@ export function mount(root, ctx) {
     const bench = benchPlayers(match, set, st);
     let out = null;
     const P = (pid) => playerById(match, pid);
-    const big = (p) => html`<button class="pl pl-pick" type="button" data-pick="${p.id}">
-      <span class="pl-num num">${p.number !== '' ? p.number : '–'}</span><span class="pl-name">${shortName(p)}</span></button>`;
+    const note = (p) => {
+      const l = st.links.get(p.id);
+      return l ? html`<span class="pl-note">${icon('swap', 13)}${t(l.state === 'in' ? 'live.sub.for' : 'live.sub.by', { name: playerTag(P(l.with)) })}</span>` : '';
+    };
+    const big = (p, back = false) => html`<button class="pl pl-pick ${back ? 'pl-back' : ''}" type="button" data-pick="${p.id}">
+      <span class="pl-num num">${p.number !== '' ? p.number : '–'}</span>
+      <span class="pl-pickname"><span class="pl-name">${shortName(p)}</span>${back ? html`<span class="pl-note pl-note-back">${icon('undo', 13)}${t('live.sub.back')}</span>` : note(p)}</span></button>`;
+    // every change of the set, so the coach knows who goes back for whom
+    const log = st.subLog.length
+      ? html`<div class="sub-log">
+          <div class="sub-log-title"><span>${t('live.sub.log')}</span><span class="num">${st.subLog.length} / ${MAX_SUBS}</span></div>
+          <ul>${st.subLog.map(
+            (x) => html`<li><span class="sub-log-score num">${x.us}–${x.them}</span><span>${t('live.sub.line', { in: playerTag(P(x.in)), out: playerTag(P(x.out)) })}</span>${x.back ? html`<em>${t('live.sub.backNote')}</em>` : ''}</li>`
+          )}</ul>
+        </div>`
+      : '';
     const sheet = openSheet({ title: t('live.sub'), content: '' });
     const draw = () => {
       sheet.el.querySelector('.sheet-head h2').textContent = out ? t('live.sub.in', { name: playerTag(P(out)) }) : t('live.sub.out');
-      sheet.body.innerHTML = out
-        ? bench.length
-          ? html`<div class="pick-grid">${bench.map(big)}</div>`
-          : html`<p class="confirm-text">${t('live.sub.none')}</p>`
-        : html`<div class="pick-grid">${sortPlayers(st.lineup.map((pid) => P(pid)).filter(Boolean)).map(big)}</div>`;
+      let grid;
+      if (!out) {
+        grid = html`<div class="pick-grid">${sortPlayers(st.lineup.map((pid) => P(pid)).filter(Boolean)).map((p) => big(p))}</div>`;
+      } else if (!bench.length) {
+        grid = html`<p class="confirm-text">${t('live.sub.none')}</p>`;
+      } else {
+        // a substitute goes back out for the player she replaced: offer her first
+        const mine = st.links.get(out);
+        const backId = mine?.state === 'in' ? mine.with : null;
+        const ordered = [...bench].sort((a, b) => (b.id === backId) - (a.id === backId));
+        grid = html`<div class="pick-grid">${ordered.map((p) => big(p, p.id === backId))}</div>`;
+      }
+      sheet.body.innerHTML = html`${grid}${log}`;
     };
     draw();
     sheet.body.addEventListener('click', (e) => {
@@ -646,6 +761,7 @@ export function mount(root, ctx) {
             <span class="grow"></span><button class="btn btn-primary" type="button" data-close>${t('common.ok')}</button></div>`,
     });
     const changed = () => {
+      stopAdjust();
       save();
       update();
     };
@@ -685,6 +801,7 @@ export function mount(root, ctx) {
         changed();
         sheet.close();
       } else if (a === 'place') {
+        stopAdjust();
         ui.pending = null;
         ui.placing = ev.id;
         sheet.close();
@@ -707,6 +824,7 @@ export function mount(root, ctx) {
         return update();
       case 'skip-place':
         ui.placing = null;
+        stopAdjust();
         return update();
       case 'undo':
         return undo();
@@ -735,8 +853,12 @@ export function mount(root, ctx) {
   });
 
   const offCourt = attachCourtInput(el.court, {
-    isActive: () => !!ui.placing,
+    isActive: () => !!(ui.placing || ui.adjust),
     isFlipped: () => st.side === 'right',
+    isAllowed: (p) => {
+      const ev = placingEvent();
+      return !ev || !!landingPoint(ev.type, p);
+    },
     onPlace: place,
   });
 
@@ -757,6 +879,7 @@ export function mount(root, ctx) {
   return () => {
     offClick();
     offCourt();
+    stopAdjust();
     document.removeEventListener('visibilitychange', keepAwake);
     try {
       wakeLock?.release();

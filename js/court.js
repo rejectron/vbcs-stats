@@ -1,6 +1,9 @@
-/* VBCS Stats — the court: SVG drawing, marks (same symbols as the paper sheet)
- * and touch input (tap = where the ball landed, drag = from the hitter to the
- * landing point).
+/* VBCS Stats — the court: SVG drawing, marks and touch input (tap = where the
+ * ball landed, drag = from the hitter to the landing point).
+ *
+ * Marks keep the letters of the paper sheet (S serve, B block, F feinte, ✕
+ * fault, arrows for attacks) but as compact badges: a filled shape means the
+ * action scored, a bare letter or a dashed arrow means the ball stayed in play.
  *
  * Stored coordinates are canonical (our team on the left, metres). `flipped`
  * is true when our team is shown on the right; the picture is then rotated by
@@ -24,12 +27,19 @@ const r2 = (n) => Math.round(n * 100) / 100;
  *   numberOf     (playerId) => jersey number, to label our marks (optional)
  *   highlightId  event id drawn emphasised
  *   fadeOld      draw all but the latest 12 marks lighter
+ *   only         'us' | 'them': dim the other side of the net (the ball cannot land there)
  *   cls          extra class on the <svg>
  */
-export function courtSVG({ flipped = false, names = { us: '', them: '' }, marks = [], numberOf = null, highlightId = null, fadeOld = false, cls = '' } = {}) {
+export function courtSVG({ flipped = false, names = { us: '', them: '' }, marks = [], numberOf = null, highlightId = null, fadeOld = false, only = null, cls = '' } = {}) {
   const { L, W } = COURT;
   const usX = flipped ? L / 2 : 0;
   const themX = flipped ? 0 : L / 2;
+  // the side to dim, in picture coordinates: everything beyond the net, margins included
+  const usIsLeft = !flipped;
+  const denyLeft = only ? (only === 'us') !== usIsLeft : false;
+  const deny = only
+    ? `<rect class="c-deny" x="${denyLeft ? VIEWBOX.x : L / 2}" y="${VIEWBOX.y}" width="${VIEWBOX.w / 2}" height="${VIEWBOX.h}"/>`
+    : '';
   const located = marks.filter((ev) => ev.to && TYPES[ev.type]);
   const firstStrong = fadeOld ? Math.max(0, located.length - 12) : 0;
   const marksSvg = located
@@ -47,6 +57,7 @@ export function courtSVG({ flipped = false, names = { us: '', them: '' }, marks 
   <text class="c-name c-name-us" x="${usX + L / 4}" y="-1.15" text-anchor="middle">${esc(names.us || '')}</text>
   <text class="c-name c-name-them" x="${themX + L / 4}" y="-1.15" text-anchor="middle">${esc(names.them || '')}</text>
   <g class="c-marks">${marksSvg}</g>
+  ${deny}
   <g class="c-live"></g>
 </svg>`;
 }
@@ -67,9 +78,33 @@ export function arrowPath(a, b, double = false) {
   const len = Math.hypot(dx, dy) || 1;
   const ux = dx / len;
   const uy = dy / len;
-  let d = `M${r2(a.x)} ${r2(a.y)}L${r2(b.x)} ${r2(b.y)}` + chevron(b, ux, uy, 0.55);
-  if (double) d += chevron({ x: b.x - ux * 0.5, y: b.y - uy * 0.5 }, ux, uy, 0.55);
+  let d = `M${r2(a.x)} ${r2(a.y)}L${r2(b.x)} ${r2(b.y)}` + chevron(b, ux, uy, 0.5);
+  if (double) d += chevron({ x: b.x - ux * 0.46, y: b.y - uy * 0.46 }, ux, uy, 0.5);
   return d;
+}
+
+/* Badge sizes, in metres. A badge is about 0.8 m across: small enough that
+ * forty of them leave the court readable, large enough to hold a letter. */
+const BADGE = { disc: 0.4, square: 0.37, diamond: 0.52, cross: 0.24 };
+
+/** The filled shape behind a letter: disc = serve, square = block, diamond = feinte. */
+function badgeShape(mark, p) {
+  const x = r2(p.x);
+  const y = r2(p.y);
+  if (mark === 'B') {
+    const h = BADGE.square;
+    return `<rect class="m-badge" x="${r2(p.x - h)}" y="${r2(p.y - h)}" width="${2 * h}" height="${2 * h}" rx="0.15"/>`;
+  }
+  if (mark === 'F') {
+    const h = BADGE.diamond;
+    return `<path class="m-badge" d="M${x} ${r2(p.y - h)}L${r2(p.x + h)} ${y}L${x} ${r2(p.y + h)}L${r2(p.x - h)} ${y}Z"/>`;
+  }
+  return `<circle class="m-badge" cx="${x}" cy="${y}" r="${BADGE.disc}"/>`;
+}
+
+function crossPath(p) {
+  const h = BADGE.cross;
+  return `M${r2(p.x - h)} ${r2(p.y - h)}L${r2(p.x + h)} ${r2(p.y + h)}M${r2(p.x + h)} ${r2(p.y - h)}L${r2(p.x - h)} ${r2(p.y + h)}`;
 }
 
 /** One event as an SVG group (empty string when it has no location). */
@@ -79,23 +114,34 @@ export function markSVG(ev, { flipped = false, numberOf = null, cls = '' } = {})
   const to = toView(ev.to, flipped);
   const from = ev.from ? toView(ev.from, flipped) : null;
   const scored = !!def.winner;
+  const at = (p) => `x="${r2(p.x)}" y="${r2(p.y)}" text-anchor="middle" dominant-baseline="central"`;
   let g = '';
+  let numAt = { x: to.x + 0.5, y: to.y - 0.46 }; // jersey number: tucked against the top right of the mark
   if (def.mark === 'arrow') {
-    if (from) g += `<path class="m-stroke" d="${arrowPath(from, to, scored)}"/>`;
-    else g += scored
-      ? `<circle class="m-dot" cx="${r2(to.x)}" cy="${r2(to.y)}" r="0.34"/>`
-      : `<circle class="m-ring" cx="${r2(to.x)}" cy="${r2(to.y)}" r="0.3"/>`;
+    if (from) {
+      g += `<path class="m-stroke" d="${arrowPath(from, to, scored)}"/>`;
+      numAt = from; // at the hitter's end of the arrow
+    } else {
+      g += scored
+        ? `<circle class="m-dot" cx="${r2(to.x)}" cy="${r2(to.y)}" r="0.27"/>`
+        : `<circle class="m-ring" cx="${r2(to.x)}" cy="${r2(to.y)}" r="0.24"/>`;
+      numAt = { x: to.x + 0.42, y: to.y - 0.4 };
+    }
   } else {
     if (from) g += `<path class="m-stroke m-thin" d="M${r2(from.x)} ${r2(from.y)}L${r2(to.x)} ${r2(to.y)}"/>`;
-    if (def.ring) g += `<circle class="m-ringbg" cx="${r2(to.x)}" cy="${r2(to.y)}" r="0.62"/>`;
-    g += `<text class="m-sym" x="${r2(to.x)}" y="${r2(to.y)}" text-anchor="middle" dominant-baseline="central">${def.mark || ''}</text>`;
+    if (def.mark === 'X') {
+      const d = crossPath(to);
+      g += `<path class="m-cross-bg" d="${d}"/><path class="m-cross" d="${d}"/>`;
+      numAt = { x: to.x + 0.44, y: to.y - 0.42 };
+    } else if (scored) {
+      g += badgeShape(def.mark, to) + `<text class="m-letter" ${at(to)}>${def.mark}</text>`;
+    } else {
+      g += `<text class="m-sym" ${at(to)}>${def.mark || ''}</text>`;
+      numAt = { x: to.x + 0.4, y: to.y - 0.4 };
+    }
   }
   const num = numberOf && ev.playerId ? numberOf(ev.playerId) : null;
-  if (num != null && num !== '') {
-    // put the jersey number at the start of an arrow, or beside a symbol
-    const at = from && def.mark === 'arrow' ? from : { x: to.x + 0.78, y: to.y - 0.62 };
-    g += `<text class="m-num" x="${r2(at.x)}" y="${r2(at.y)}" text-anchor="middle" dominant-baseline="central">${esc(num)}</text>`;
-  }
+  if (num != null && num !== '') g += `<text class="m-num" ${at(numAt)}>${esc(num)}</text>`;
   return `<g class="mark ink-${def.ink} ${scored ? 'scored' : 'inplay'} ${cls}" data-ev="${esc(ev.id)}">${g}</g>`;
 }
 
@@ -117,10 +163,14 @@ export function clientToCourt(svg, clientX, clientY, flipped) {
  * (the svg itself may be re-rendered). While isActive() is true:
  *   tap  → onPlace({ to })
  *   drag → onPlace({ from, to })   (from = where the finger went down)
+ * isAllowed(point) → false marks the preview as refused (wrong side of the net).
  * Returns a function that removes the listeners.
  */
-export function attachCourtInput(host, { isActive, isFlipped, onPlace }) {
+export function attachCourtInput(host, { isActive, isFlipped, onPlace, isAllowed = null }) {
   let drag = null;
+  // Below this distance (metres) the gesture is a tap: a finger always slides a
+  // little, and an arrow shorter than this would say nothing anyway.
+  const DRAG_MIN = 1.4;
 
   const preview = (svg, a, b) => {
     const layer = svg.querySelector('.c-live');
@@ -132,10 +182,11 @@ export function attachCourtInput(host, { isActive, isFlipped, onPlace }) {
     const fl = isFlipped();
     const va = toView(a, fl);
     const vb = toView(b, fl);
-    const far = Math.hypot(vb.x - va.x, vb.y - va.y) > 0.9;
+    const far = Math.hypot(vb.x - va.x, vb.y - va.y) > DRAG_MIN;
+    const refused = isAllowed && !isAllowed(b);
     layer.innerHTML =
       (far ? `<path class="m-preview" d="${arrowPath(va, vb, false)}"/>` : '') +
-      `<circle class="m-preview-dot" cx="${r2(vb.x)}" cy="${r2(vb.y)}" r="0.42"/>`;
+      `<circle class="m-preview-dot ${refused ? 'refused' : ''}" cx="${r2(vb.x)}" cy="${r2(vb.y)}" r="0.42"/>`;
   };
 
   const down = (e) => {
@@ -166,7 +217,7 @@ export function attachCourtInput(host, { isActive, isFlipped, onPlace }) {
     drag = null;
     preview(svg, null);
     const dist = Math.hypot(last.x - start.x, last.y - start.y);
-    onPlace(dist > 0.9 ? { from: start, to: last } : { to: last });
+    onPlace(dist > DRAG_MIN ? { from: start, to: last } : { to: last });
   };
   const cancel = () => {
     if (drag) preview(drag.svg, null);

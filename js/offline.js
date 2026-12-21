@@ -2,6 +2,9 @@
    Registers the service worker (sw.js) that keeps the whole app on the tablet,
    and tells the rest of the app whether it can start without a network. */
 
+export const isStandalone = () => window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true;
+export const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
 const DEV_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
 const supported = () => typeof navigator !== 'undefined' && 'serviceWorker' in navigator && location.protocol !== 'file:';
 /** While developing on this computer the cache would hide every edit: opt in with ?sw */

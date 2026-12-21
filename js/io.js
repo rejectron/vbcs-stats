@@ -2,7 +2,7 @@
  * A match is exported as one small .json file that carries its own roster, so
  * the other coach can import it with AirDrop, WhatsApp, e-mail, Files…
  */
-import { APP_ID, SCHEMA, uid } from './model.js';
+import { APP_ID, SCHEMA, uid, normalizeMatch } from './model.js';
 import { store } from './store.js';
 import { t, addStrings } from './i18n.js';
 import { toast, chooseDialog } from './ui.js';
@@ -88,6 +88,14 @@ export function exportMatch(match) {
 
 export function exportTeam(team) {
   return shareFile(`VBCS_equipe_${slug(team.name)}.json`, JSON.stringify(envelope('team', { team })));
+}
+
+/** Several matches in one file. Kind stays `backup` so tablets on the previous version can import it. */
+export function exportMatches(matches) {
+  const d = new Date().toISOString().slice(0, 10);
+  const ids = new Set(matches.map((m) => m.teamId));
+  const teams = [...ids].map((id) => store.getTeam(id)).filter(Boolean);
+  return shareFile(`VBCS_${matches.length}-matchs_${d}.json`, JSON.stringify(envelope('backup', { teams, matches })));
 }
 
 export function exportBackup() {
@@ -176,6 +184,7 @@ async function reconcileTeam(match) {
 
 async function importMatch(match, { silent = false } = {}) {
   if (!isMatch(match)) throw new Error(t('io.bad'));
+  normalizeMatch(match); // the file may come from an earlier version of the app
   await reconcileTeam(match);
   const existing = store.getMatch(match.id);
   if (existing) {
@@ -263,4 +272,64 @@ export async function importFromFile(file) {
 /** Convenience: pick a file then import it. */
 export async function pickAndImport() {
   return importFromFile(await pickFile());
+}
+
+/** How the file's copy compares with the stored one: 'new' | 'newer' | 'same' | 'older'. */
+export function copyStatus(incoming, existing) {
+  if (!existing) return 'new';
+  const a = incoming?.updatedAt || 0;
+  const b = existing.updatedAt || 0;
+  return a > b ? 'newer' : a < b ? 'older' : 'same';
+}
+
+/** Reads and checks a file without writing anything, so the user can see what it holds first. */
+export async function readImportFile(file) {
+  let data;
+  try {
+    data = JSON.parse(await file.text());
+  } catch {
+    return { ok: false, error: t('io.bad') };
+  }
+  if (!data || data.app !== APP_ID) return { ok: false, error: t('io.bad') };
+  if ((data.schema || 1) > SCHEMA) return { ok: false, error: t('io.newer') };
+  const base = { ok: true, kind: data.kind, by: data.by || '', exportedAt: data.exportedAt || '', teams: [], matches: [] };
+  const withMatch = (match) => {
+    normalizeMatch(match); // only the in-memory copy: needed to show the score of an older file
+    return { match, status: copyStatus(match, store.getMatch(match.id)) };
+  };
+  const withTeam = (team) => ({ team, status: copyStatus(team, store.getTeam(team.id)) });
+  if (data.kind === 'match') {
+    if (!isMatch(data.match)) return { ok: false, error: t('io.bad') };
+    return { ...base, matches: [withMatch(data.match)] };
+  }
+  if (data.kind === 'team') {
+    if (!isTeam(data.team)) return { ok: false, error: t('io.bad') };
+    return { ...base, teams: [withTeam(data.team)] };
+  }
+  if (data.kind === 'backup') {
+    return {
+      ...base,
+      teams: (data.teams || []).filter(isTeam).map(withTeam),
+      matches: (data.matches || []).filter(isMatch).map(withMatch),
+    };
+  }
+  return { ok: false, error: t('io.bad') };
+}
+
+/** Writes what the user ticked in the preview. Returns the counts. */
+export async function applyImport(preview, matchIds) {
+  let nt = 0;
+  let nm = 0;
+  for (const { team, status } of preview.teams) {
+    if ((status === 'new' || status === 'newer') && (await importTeam(team))) nt++;
+  }
+  const wanted = new Set(matchIds);
+  for (const { match } of preview.matches) {
+    if (!wanted.has(match.id)) continue;
+    normalizeMatch(match);
+    await reconcileTeam(match);
+    await store.saveMatch(match, { keepStamp: true });
+    nm++;
+  }
+  return { matches: nm, teams: nt };
 }
