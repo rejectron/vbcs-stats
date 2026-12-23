@@ -94,8 +94,9 @@ export function mount(root, ctx) {
   } else {
     const rot = rotationsTable(ms, match);
     // Courts span the full width of the page, two to a page: one per set, then the whole match.
-    const courts = match.sets.map((st) => courtFigure(match, ms.marks.filter((m) => m.set === st.n), { title: t('ms.fig.set', { n: st.n }) }));
-    if (match.sets.length > 1) courts.push(courtFigure(match, ms.marks, { title: t('ms.fig.match'), cls: 'rp-fig-match' }));
+    const tracked = match.sets.filter((st) => ms.sets[st.n - 1].tracked); // a set known by its score alone has no balls
+    const courts = tracked.map((st) => courtFigure(match, ms.marks.filter((m) => m.set === st.n), { title: t('ms.fig.set', { n: st.n }) }));
+    if (tracked.length > 1) courts.push(courtFigure(match, ms.marks, { title: t('ms.fig.match'), cls: 'rp-fig-match' }));
     const courtPages = [];
     for (let i = 0; i < courts.length; i += 2) courtPages.push(courts.slice(i, i + 2));
     sheets = html`
@@ -103,7 +104,7 @@ export function mount(root, ctx) {
         ${header}
         <div class="rp-grid">
           ${block(t('ms.bilan'), bilanTable(ms))}
-          ${block(t('ms.sources'), pointsBreakdown(ms.counts, match))}
+          ${block(t('ms.sources'), pointsBreakdown(ms.counts, match, ms.untracked))}
         </div>
         ${highlightCards(ms.players)}
         ${block(t('ms.runs'), runsCard(ms), 'rp-runs')}
@@ -123,7 +124,7 @@ export function mount(root, ctx) {
       <article class="rp-sheet">
         ${block(
           t('rp.progress'),
-          html`${chartLegend(match)}<div class="rp-charts">${ms.sets.map(
+          html`${chartLegend(match)}<div class="rp-charts">${ms.sets.filter((ss) => ss.tracked).map(
             (ss) => html`<div class="rp-chart"><h4>${t('ms.flow.set', { n: ss.n })} · <span class="num">${scoreText(ss.score.us, ss.score.them)}</span></h4>${scoreChart(ss, match, match.sets[ss.n - 1])}</div>`
           )}</div>`
         )}

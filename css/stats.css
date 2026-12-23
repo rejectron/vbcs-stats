@@ -156,6 +156,12 @@
 .ms-card-head .card-title {
   margin-bottom: 12px;
 }
+.ms-untracked-row td {
+  color: var(--ink-3);
+}
+.ms-untracked-row td.num {
+  white-space: nowrap;
+}
 .ms-hint {
   color: var(--ink-3);
   font-size: 13px;
@@ -394,6 +400,16 @@
   font-weight: 800;
   letter-spacing: -0.01em;
 }
+/* what the figure counts, when the title alone could be read two ways */
+.ms-hl-val small {
+  display: block;
+  margin-top: 1px;
+  font-family: var(--font);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--ink-3);
+}
 
 /* ───────────── Where the points come from ───────────── */
 .ms-sources {
@@ -453,6 +469,22 @@
   color: #8f3405;
   box-shadow: inset 0 0 0 1.5px #f3b48c;
 }
+.ms-untracked {
+  background: repeating-linear-gradient(135deg, #eceef2 0 5px, #dde1e8 5px 9px);
+  color: var(--ink-2);
+  box-shadow: inset 0 0 0 1.5px #c3cad6;
+}
+.ms-src-off {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.ms-src-off b {
+  color: var(--ink);
+}
 .ms-src-legend {
   display: grid;
   grid-template-columns: 1.2fr 1fr;
@@ -506,8 +538,8 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
-.ms-tiles-5 {
-  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+.ms-tiles-7 {
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
 }
 .ms-tile {
   display: grid;
@@ -941,6 +973,10 @@
 }
 .ms-rallies li.win {
   background: linear-gradient(90deg, var(--us-soft), transparent 34%);
+}
+.ms-rallies li.off {
+  color: var(--ink-3);
+  background: var(--surface-2);
 }
 .ms-rallies li.loss {
   background: linear-gradient(90deg, var(--them-soft), transparent 34%);

@@ -74,7 +74,7 @@ test('summarize derives headline numbers from counts', () => {
   assert.equal(s.earned, 7);
   assert.equal(s.gifted, 4);
   assert.equal(s.pointsUs, 11);
-  assert.equal(s.faults, 8);
+  assert.equal(s.faults, 6); // serve 1 + attack 3 + direct 2, reception apart
   assert.equal(s.oppEarned, 7);
   assert.equal(s.pointsThem, 15);
   assert.equal(s.oppAces, 2);
@@ -102,7 +102,7 @@ test('matchStats: set totals, scores, counts, bySet, setsWon', () => {
   assert.deepEqual(ms.bySet.kill, [2, 1]);
   assert.deepEqual(ms.bySet.opp_kill, [1, 2]);
   assert.deepEqual(ms.bySet.ace, [1, 0]);
-  assert.deepEqual(ms.sets[0].summary, { pointsUs: 7, pointsThem: 7, earned: 5, gifted: 2, faults: 4, oppEarned: 3, oppAces: 1 });
+  assert.deepEqual(ms.sets[0].summary, { pointsUs: 7, pointsThem: 7, earned: 5, gifted: 2, faults: 3, oppEarned: 3, oppAces: 1 });
   assert.equal(ms.summary.pointsUs, 8);
   assert.equal(ms.summary.pointsThem, 9);
   assert.equal(ms.summary.earned, 6);
@@ -139,7 +139,7 @@ test('per-player counts, points, faults, blocked, pm', () => {
   assert.equal(B.points, 0); assert.equal(B.faults, 1); assert.equal(B.pm, -1);
   assert.equal(C.points, 2); assert.equal(C.pm, 2); assert.equal(C.setsPlayed, 2);
   assert.equal(D.points, 2); assert.equal(D.counts.kill, 1); assert.equal(D.counts.tip, 1); assert.equal(D.pm, 2);
-  assert.equal(Ee.points, 0); assert.equal(Ee.faults, 1); assert.equal(Ee.blocked, 1); assert.equal(Ee.pm, -2);
+  assert.equal(Ee.points, 0); assert.equal(Ee.faults, 0); assert.equal(Ee.reception, 1); assert.equal(Ee.defence, 0); assert.equal(Ee.blocked, 1); assert.equal(Ee.pm, -2);
   assert.equal(F.points, 1); assert.equal(F.counts.block, 1);
   assert.equal(L.setsPlayed, 1);
   assert.equal(L.points + L.faults, 0);
@@ -259,7 +259,7 @@ test('seasonStats: record, ordering, perMatch alignment with nulls, aggregation'
   assert.equal(season.setsPlayed, 3);
   assert.deepEqual(season.matches[0].setScores, [{ us: 7, them: 7 }, { us: 1, them: 2 }]);
   assert.equal(season.matches[0].setsPlayed, 2);
-  assert.equal(season.matches[0].faultsPerSet, 2); // 4 faults / 2 sets
+  assert.equal(season.matches[0].faultsPerSet, 1.5); // 3 faults / 2 sets
   assert.equal(season.matches[0].pointsPerSet, 3); // 6 earned / 2 sets
   assert.equal(season.matches[1].pointsPerSet, 2);
   assert.equal(season.matches[1].faultsPerSet, 0);
@@ -269,10 +269,10 @@ test('seasonStats: record, ordering, perMatch alignment with nulls, aggregation'
   const D = season.players.find((p) => p.id === 'D');
   assert.deepEqual(C.perMatch.map((x) => x && x.matchId), [m1.id, null]);
   assert.equal(C.matches, 1);
-  assert.deepEqual(C.perMatch[0], { matchId: m1.id, points: 2, faults: 0, blocked: 0, pm: 2, sets: 2 });
+  assert.deepEqual(C.perMatch[0], { matchId: m1.id, points: 2, faults: 0, reception: 0, defence: 0, blocked: 0, pm: 2, sets: 2 });
   assert.equal(D.matches, 2);
-  assert.deepEqual(D.perMatch[0], { matchId: m1.id, points: 2, faults: 0, blocked: 0, pm: 2, sets: 1 });
-  assert.deepEqual(D.perMatch[1], { matchId: m2.id, points: 2, faults: 0, blocked: 0, pm: 2, sets: 1 });
+  assert.deepEqual(D.perMatch[0], { matchId: m1.id, points: 2, faults: 0, reception: 0, defence: 0, blocked: 0, pm: 2, sets: 1 });
+  assert.deepEqual(D.perMatch[1], { matchId: m2.id, points: 2, faults: 0, reception: 0, defence: 0, blocked: 0, pm: 2, sets: 1 });
   assert.equal(D.counts.kill, 3);
   assert.equal(D.counts.tip, 1);
   assert.equal(D.points, 4);

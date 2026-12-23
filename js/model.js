@@ -10,7 +10,9 @@
  * the picture when we change ends; stored data never changes.
  */
 
-export const SCHEMA = 1;
+/** 2 = scores can hold points outside the statistics ('adj', 'final'): an app that does not
+ *  know them would show a wrong score, so it asks to be updated instead of importing. */
+export const SCHEMA = 2;
 export const APP_ID = 'vbcs-stats';
 
 export const uid = () =>
@@ -21,7 +23,8 @@ export const uid = () =>
  * actor  : whose action it is ('us' | 'them')
  * winner : who gets the point (null = ball stayed in play, an optional extra)
  * group  : 'pts' (point earned), 'err' (fault), 'extra' (no point)
- * player : 'server' (our server, known from the rotation), 'pick' (ask), null
+ * player : 'server' (our server, known from the rotation), 'pick' (ask),
+ *          'opt' (one of ours can be named, never asked: who was beaten, who received), null
  * loc    : can be placed on the court
  * land   : side of the net the ball can come down on ('us' | 'them'); absent = anywhere
  *          (a fault can end in the net, out on either side…)
@@ -39,8 +42,8 @@ export const TYPES = {
   att_err:    { actor: 'us', winner: 'them', group: 'err', player: 'pick',   loc: true,  mark: 'X', ink: 'us' },
   direct_err: { actor: 'us', winner: 'them', group: 'err', player: 'pick',   loc: false, ink: 'us' },
   // opponent actions
-  opp_kill:       { actor: 'them', winner: 'them', group: 'pts', player: null,   loc: true,  land: 'us', mark: 'arrow', ink: 'them' },
-  opp_tip:        { actor: 'them', winner: 'them', group: 'pts', player: null,   loc: true,  land: 'us', mark: 'F', ink: 'them' },
+  opp_kill:       { actor: 'them', winner: 'them', group: 'pts', player: 'opt',  loc: true,  land: 'us', mark: 'arrow', ink: 'them' },
+  opp_tip:        { actor: 'them', winner: 'them', group: 'pts', player: 'opt',  loc: true,  land: 'us', mark: 'F', ink: 'them' },
   opp_block:      { actor: 'them', winner: 'them', group: 'pts', player: 'pick', loc: true,  land: 'us', mark: 'B', ink: 'them' }, // player = our blocked attacker
   opp_serve_err:  { actor: 'them', winner: 'us',   group: 'err', player: null,   loc: true,  mark: 'X', ink: 'them' },
   opp_att_err:    { actor: 'them', winner: 'us',   group: 'err', player: null,   loc: true,  mark: 'X', ink: 'them' },
@@ -48,21 +51,35 @@ export const TYPES = {
   // ball stayed in play (optional extras, no point)
   x_serve:      { actor: 'us',   winner: null, group: 'extra', player: 'server', loc: true, land: 'them', mark: 'S', ink: 'us' },
   x_attack:     { actor: 'us',   winner: null, group: 'extra', player: 'pick',   loc: true, land: 'them', mark: 'arrow', ink: 'us' },
-  x_opp_serve:  { actor: 'them', winner: null, group: 'extra', player: null,     loc: true, land: 'us',   mark: 'S', ink: 'them' },
-  x_opp_attack: { actor: 'them', winner: null, group: 'extra', player: null,     loc: true, land: 'us',   mark: 'arrow', ink: 'them' },
+  x_tip:        { actor: 'us',   winner: null, group: 'extra', player: 'pick',   loc: true, land: 'them', mark: 'F', ink: 'us' },
+  x_free:       { actor: 'us',   winner: null, group: 'extra', player: 'pick',   loc: true, land: 'them', mark: 'FB', ink: 'us' }, // free ball
+  x_opp_serve:  { actor: 'them', winner: null, group: 'extra', player: 'opt',    loc: true, land: 'us',   mark: 'S', ink: 'them' }, // player = who received
+  x_opp_attack: { actor: 'them', winner: null, group: 'extra', player: 'opt',    loc: true, land: 'us',   mark: 'arrow', ink: 'them' }, // player = who defended
+  x_opp_tip:    { actor: 'them', winner: null, group: 'extra', player: 'opt',    loc: true, land: 'us',   mark: 'F', ink: 'them' },
+  x_opp_free:   { actor: 'them', winner: null, group: 'extra', player: 'opt',    loc: true, land: 'us',   mark: 'FB', ink: 'them' },
 };
 
 /** Event types that no longer exist, and what they became. Old matches are converted when read. */
 export const RETIRED_TYPES = { block_err: 'direct_err' }; // "Bloc touché faux" is counted as a direct fault
 
 export const OUR_POINT_TYPES = ['ace', 'kill', 'tip', 'block'];
-export const OUR_ERROR_TYPES = ['serve_err', 'rec_err', 'att_err', 'direct_err']; // same order as the paper
+/** Points we give away. A reception fault is not one of them: it is the opponent's ace, counted apart. */
+export const OUR_ERROR_TYPES = ['serve_err', 'att_err', 'direct_err'];
+/** Points the opponent earned on one of our players, when she is named. */
+export const BEATEN_TYPES = ['rec_err', 'opp_kill', 'opp_tip', 'opp_block'];
 export const OPP_POINT_TYPES = ['rec_err', 'opp_kill', 'opp_tip', 'opp_block']; // rec_err doubles as "their ace"
 export const OPP_ERROR_TYPES = ['opp_serve_err', 'opp_att_err', 'opp_direct_err'];
-export const EXTRA_TYPES = ['x_serve', 'x_attack', 'x_opp_serve', 'x_opp_attack'];
+export const EXTRA_TYPES = ['x_serve', 'x_attack', 'x_tip', 'x_free', 'x_opp_serve', 'x_opp_attack', 'x_opp_tip', 'x_opp_free'];
 
-/** Non-scoring bookkeeping events. */
-export const META_TYPES = ['sub', 'timeout', 'rotfix', 'servefix', 'sideswitch'];
+/**
+ * Bookkeeping events. Two of them change the score without entering the statistics:
+ *   adj    { side, d: 1 | -1 }  a point that was not tracked (+), or one too many (−)
+ *   final  { us, them }         the score the set ended with, typed in by hand
+ */
+export const META_TYPES = ['sub', 'timeout', 'rotfix', 'servefix', 'sideswitch', 'adj', 'final'];
+
+/** Time-outs a team may take in one set. */
+export const MAX_TIMEOUTS = 2;
 
 export const POSITIONS = ['S', 'OH', 'MB', 'OPP', 'L', ''];
 
@@ -161,8 +178,10 @@ const flipSide = (s) => (s === 'left' ? 'right' : 'left');
  *   links         Map playerId → { with, state } for the pairs still open:
  *                 state 'in'  = on court, came in for `with`
  *                 state 'out' = on the bench, was replaced by `with`
- *   points        one entry per rally: { ev, us, them (score after), winner,
- *                 servingBefore, lineupBefore, rotBefore }
+ *   points        one entry per change of the score: { ev, us, them (score after), winner,
+ *                 servingBefore, lineupBefore, rotBefore }; untracked = true when it comes
+ *                 from an 'adj' or 'final' event and must stay out of the statistics
+ *   untracked     { us, them } points of the score that are not in the statistics
  */
 export function replay(set) {
   const st = {
@@ -177,21 +196,26 @@ export function replay(set) {
     subLog: [],
     links: new Map(),
     points: [],
+    untracked: { us: 0, them: 0 },
   };
+  // the side that wins a rally serves the next one; we rotate when we take the serve back
+  const serveTo = (side) => {
+    if (side === st.serving) return;
+    st.serving = side;
+    if (side === 'us' && st.lineup) {
+      st.lineup = rotateFwd(st.lineup);
+      st.rotCount++;
+    }
+  };
+  const before = () => ({ servingBefore: st.serving, lineupBefore: st.lineup ? [...st.lineup] : null, rotBefore: st.rotCount });
   for (const ev of set.events) {
     const def = TYPES[ev.type];
     if (def) {
       if (!def.winner) continue;
-      const before = { servingBefore: st.serving, lineupBefore: st.lineup ? [...st.lineup] : null, rotBefore: st.rotCount };
+      const was = before();
       st[def.winner]++;
-      if (def.winner !== st.serving) {
-        st.serving = def.winner;
-        if (def.winner === 'us' && st.lineup) {
-          st.lineup = rotateFwd(st.lineup);
-          st.rotCount++;
-        }
-      }
-      st.points.push({ ev, us: st.us, them: st.them, winner: def.winner, ...before });
+      serveTo(def.winner);
+      st.points.push({ ev, us: st.us, them: st.them, winner: def.winner, ...was });
       continue;
     }
     switch (ev.type) {
@@ -234,6 +258,28 @@ export function replay(set) {
       case 'sideswitch':
         st.side = flipSide(st.side);
         break;
+      case 'adj': {
+        const side = ev.side === 'them' ? 'them' : 'us';
+        const d = ev.d < 0 ? -1 : 1;
+        if (d < 0 && !st[side]) break;
+        const was = before();
+        st[side] += d;
+        st.untracked[side] += d;
+        // a point we missed was still a rally: whoever won it serves next
+        if (d > 0) serveTo(side);
+        st.points.push({ ev, us: st.us, them: st.them, winner: d > 0 ? side : null, untracked: true, ...was });
+        break;
+      }
+      case 'final': {
+        const was = before();
+        for (const side of ['us', 'them']) {
+          const n = Math.max(0, Math.floor(Number(ev[side]) || 0));
+          st.untracked[side] += n - st[side];
+          st[side] = n;
+        }
+        st.points.push({ ev, us: st.us, them: st.them, winner: null, untracked: true, ...was });
+        break;
+      }
     }
   }
   return st;
@@ -249,6 +295,66 @@ export function setWinnerByRules(match, set, st = replay(set)) {
   const hi = Math.max(st.us, st.them);
   if (hi >= target && Math.abs(st.us - st.them) >= 2) return st.us > st.them ? 'us' : 'them';
   return null;
+}
+
+/**
+ * Is us–them a score a set can end with? null when it is, else why not:
+ *   'tie' no winner · 'short' nobody has reached the target · 'gap' less than two clear ·
+ *   'over' more than two clear past the target (the set was over before)
+ */
+export function finalScoreProblem(match, n, us, them) {
+  const target = setTarget(match, n);
+  const hi = Math.max(us, them);
+  const gap = Math.abs(us - them);
+  if (!gap) return 'tie';
+  if (hi < target) return 'short';
+  if (gap < 2) return 'gap';
+  return hi > target && gap > 2 ? 'over' : null;
+}
+
+/* ───────────── Points outside the statistics ───────────── */
+
+/**
+ * Corrects the score by one point that stays out of the statistics. Taking back a
+ * correction just made removes it: + then −, or − then +, leaves no trace (the serve
+ * and the rotation are as before too), so a tap on the wrong button costs nothing.
+ * Returns false when there is nothing to take away.
+ */
+export function adjustScore(set, side, d) {
+  const dir = d < 0 ? -1 : 1;
+  for (let i = set.events.length - 1; i >= 0 && set.events[i].type === 'adj'; i--) {
+    const ev = set.events[i];
+    if (ev.side === side && (ev.d < 0 ? -1 : 1) === -dir) {
+      set.events.splice(i, 1);
+      return true;
+    }
+  }
+  if (dir < 0 && !replay(set)[side]) return false;
+  set.events.push(makeEvent('adj', { side, d: dir }));
+  return true;
+}
+
+/**
+ * Gives a set the score it ended with. What was tracked stays; the difference is
+ * outside the statistics. Replaces a score typed in earlier. Does not finish the set.
+ */
+export function setFinalScore(set, us, them) {
+  set.events = set.events.filter((e) => e.type !== 'final');
+  const st = replay(set);
+  if (st.us !== us || st.them !== them) set.events.push(makeEvent('final', { us, them }));
+}
+
+/** Number of rallies of a set that count in the statistics. */
+export const trackedRallies = (set) => (set.scoreOnly ? 0 : set.events.filter((e) => TYPES[e.type]?.winner).length);
+
+/** Opens a finished match again so that tracking can go on. */
+export function reopenMatch(match) {
+  match.done = false;
+  const last = match.sets[match.sets.length - 1];
+  if (!last || !last.finished) return;
+  // a decided match has no next set to go to, and a set stopped early can go on
+  const st = replay(last);
+  if (matchScore(match).decided || finalScoreProblem(match, last.n, st.us, st.them)) last.finished = false;
 }
 
 /* ───────────── Where a ball can land ───────────── */
@@ -282,6 +388,7 @@ export function landingPoint(type, p) {
  *     (the point and the player are kept)
  *   - rallies recorded after a set was already won are taken out of the set
  *     (kept aside in set.dropped, so nothing is destroyed)
+ *   - a team has MAX_TIMEOUTS time-outs per set: any beyond that are taken out the same way
  */
 export function normalizeMatch(match) {
   if (!match || !Array.isArray(match.sets)) return false;
@@ -293,7 +400,12 @@ export function normalizeMatch(match) {
     let over = false;
     const kept = [];
     const dropped = [];
+    const timeouts = { us: 0, them: 0 };
     for (const ev of set.events) {
+      if (ev.type === 'timeout' && ++timeouts[ev.side === 'them' ? 'them' : 'us'] > MAX_TIMEOUTS) {
+        dropped.push(ev);
+        continue;
+      }
       if (RETIRED_TYPES[ev.type]) {
         ev.type = RETIRED_TYPES[ev.type];
         changed = true;
@@ -314,10 +426,13 @@ export function normalizeMatch(match) {
           changed = true;
         }
       }
-      if (def?.winner) {
-        score[def.winner]++;
-        over = Math.max(score.us, score.them) >= target && Math.abs(score.us - score.them) >= 2;
+      if (def?.winner) score[def.winner]++;
+      else if (ev.type === 'adj') {
+        const side = ev.side === 'them' ? 'them' : 'us';
+        score[side] = Math.max(0, score[side] + (ev.d < 0 ? -1 : 1));
       }
+      else if (ev.type === 'final') Object.assign(score, { us: ev.us, them: ev.them });
+      over = Math.max(score.us, score.them) >= target && Math.abs(score.us - score.them) >= 2;
       kept.push(ev);
     }
     if (dropped.length) {
@@ -356,11 +471,13 @@ export function nextSetDefaults(match) {
   const prev = match.sets[match.sets.length - 1];
   if (!prev) return { ourSide: 'left', firstServe: 'us', lineup: null, liberos: [] };
   const st = replay(prev);
+  // a set entered by its score alone has no lineup: take the last one we know
+  const known = [...match.sets].reverse().find((s) => s.lineup) || prev;
   return {
     ourSide: flipSide(st.side),
     firstServe: other(prev.firstServe || 'us'),
-    lineup: prev.lineup ? [...prev.lineup] : null,
-    liberos: [...(prev.liberos || [])],
+    lineup: known.lineup ? [...known.lineup] : null,
+    liberos: [...(known.liberos || [])],
   };
 }
 

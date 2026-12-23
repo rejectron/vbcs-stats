@@ -9,7 +9,7 @@
  * file of the app; tests/sw.test.mjs fails if they are out of date. A new BUILD is
  * what makes tablets download the new version.
  */
-const BUILD = 'bd0f8d9bf9';
+const BUILD = '870ae2db9c';
 const FILES = [
   'css/base.css',
   'css/data.css',
@@ -28,6 +28,7 @@ const FILES = [
   'js/court.js',
   'js/demo.js',
   'js/fmt.js',
+  'js/folder.js',
   'js/i18n.js',
   'js/importer.js',
   'js/io.js',
@@ -39,6 +40,7 @@ const FILES = [
   'js/screens/live.js',
   'js/screens/matchstats.js',
   'js/screens/report.js',
+  'js/screens/scores.js',
   'js/screens/season.js',
   'js/screens/settings.js',
   'js/screens/statparts.js',

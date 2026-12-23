@@ -8,6 +8,7 @@ import { t, tn, addStrings } from '../i18n.js';
 import { html, on, icon, toast } from '../ui.js';
 import { currentSet, newSet, nextSetDefaults, sortPlayers, shortName, matchScore } from '../model.js';
 import { usName, oppName } from '../fmt.js';
+import { openMatchScores } from './scores.js';
 
 addStrings({
   fr: {
@@ -28,6 +29,8 @@ addStrings({
     'lu.save': 'Enregistrer',
     'lu.noLineup': 'Continuer sans composition',
     'lu.noLineup.hint': 'Sans composition : pas de rotation automatique ni de serveuse connue.',
+    'lu.scoreOnly': 'Set non suivi : saisir seulement le score…',
+    'lu.scoreOnly.saved': 'Score enregistré',
     'lu.clear': 'Vider',
     'lu.need': 'Encore {n} joueuse à placer|Encore {n} joueuses à placer',
     'lu.ready': 'Composition complète',
@@ -53,6 +56,8 @@ addStrings({
     'lu.save': 'Save',
     'lu.noLineup': 'Continue without a lineup',
     'lu.noLineup.hint': 'Without a lineup: no automatic rotation and no known server.',
+    'lu.scoreOnly': 'Set not tracked: enter the score only…',
+    'lu.scoreOnly.saved': 'Score saved',
     'lu.clear': 'Clear',
     'lu.need': '{n} more player to place|{n} more players to place',
     'lu.ready': 'Lineup complete',
@@ -176,6 +181,7 @@ export function mount(root, ctx) {
                 : html`<p class="muted">${t('lu.noPlayers')}</p><a class="btn btn-soft" href="#/team">${t('lu.toTeam')}</a>`}
             </div>
             ${editing ? '' : html`<button class="btn btn-ghost lu-skip" type="button" data-act="skip">${t('lu.noLineup')}</button><p class="lu-skip-hint muted">${t('lu.noLineup.hint')}</p>`}
+            ${editing ? '' : html`<button class="btn btn-ghost lu-skip" type="button" data-act="score-only">${t('lu.scoreOnly')}</button>`}
           </section>
         </div>
       </div>`;
@@ -235,6 +241,17 @@ export function mount(root, ctx) {
         return finish(true);
       case 'skip':
         return finish(false);
+      case 'score-only':
+        // the coach cannot follow this set: its score is typed in, and the next set can be tracked again
+        return openMatchScores(match, {
+          next: true,
+          onDone: async () => {
+            await store.saveMatch(match);
+            toast(t('lu.scoreOnly.saved'), { tone: 'good' });
+            if (match.done) ctx.navigate(`/match/${id}`, { replace: true });
+            else ctx.refresh();
+          },
+        });
     }
   });
 

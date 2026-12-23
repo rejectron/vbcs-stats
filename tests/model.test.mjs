@@ -30,7 +30,8 @@ test('every event type of TYPES changes the score as declared', () => {
     serve_err: 'them', rec_err: 'them', att_err: 'them', direct_err: 'them',
     opp_kill: 'them', opp_tip: 'them', opp_block: 'them',
     opp_serve_err: 'us', opp_att_err: 'us', opp_direct_err: 'us',
-    x_serve: null, x_attack: null, x_opp_serve: null, x_opp_attack: null,
+    x_serve: null, x_attack: null, x_tip: null, x_free: null,
+    x_opp_serve: null, x_opp_attack: null, x_opp_tip: null, x_opp_free: null,
   };
   assert.deepEqual(Object.keys(winners).sort(), Object.keys(TYPES).sort());
   const m = mkMatch();

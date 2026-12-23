@@ -1,7 +1,7 @@
 /* VBCS Stats — season statistics screen (#/season).
  * Pure render functions (html``) + a small mount() that wires the events. */
 import { html, raw, on, icon, openSheet, fmtDate, pct, signed } from '../ui.js';
-import { t, addStrings, getLang } from '../i18n.js';
+import { t, tn, addStrings, getLang } from '../i18n.js';
 import { OUR_ERROR_TYPES } from '../model.js';
 import { seasonStats, highlights } from '../stats.js';
 import { playerTag } from '../fmt.js';
@@ -20,6 +20,7 @@ addStrings({
     'ss.k.sets': 'Sets gagnés–perdus',
     'ss.k.earned': 'Points gagnés / set',
     'ss.k.faults': 'Nos fautes / set',
+    'ss.k.reception': 'Aces adverses reçus / set',
     'ss.k.offered': 'Offerts par l’adversaire / set',
     'ss.k.balance': 'Bilan gagnés − fautes / set',
     'ss.trend': 'Tendance par match',
@@ -34,10 +35,10 @@ addStrings({
     'ss.h.server': 'Meilleure serveuse',
     'ss.h.attacker': 'Meilleure attaquante',
     'ss.h.blocker': 'Meilleure bloqueuse',
-    'ss.v.pts': '{n} pts',
-    'ss.v.aces': '{n} aces',
-    'ss.v.kills': '{n} attaques gagnantes',
-    'ss.v.blocks': '{n} blocs',
+    'ss.v.pts': '{n} pt|{n} pts',
+    'ss.v.aces': '{n} ace|{n} aces',
+    'ss.v.kills': '{n} pt en attaque|{n} pts en attaque',
+    'ss.v.blocks': '{n} bloc|{n} blocs',
     'ss.players': 'Joueuses',
     'ss.totals': 'Totaux',
     'ss.perSetMode': 'Par set',
@@ -46,6 +47,9 @@ addStrings({
     'ss.col.points': 'Points',
     'ss.col.faults': 'Fautes',
     'ss.col.blocked': 'Contr.',
+    'ss.col.def': 'Déf.',
+    'ss.col.def.title': 'Attaques et feintes adverses non défendues',
+    'ss.col.blocked.title': 'Attaques contrées',
     'ss.col.pm': '+/−',
     'ss.col.eff': 'Eff. att.',
     'ss.col.srv': 'Serv.',
@@ -66,6 +70,8 @@ addStrings({
     'ss.m.points': 'Points',
     'ss.m.faults': 'Fautes',
     'ss.m.blocked': 'Contrées',
+    'ss.m.reception': 'Réception',
+    'ss.m.defence': 'Défense',
     'ss.m.pm': '+/−',
     'ss.m.eff': 'Efficacité att.',
     'ss.m.matches': 'Matchs',
@@ -73,7 +79,7 @@ addStrings({
     'ss.playerChart': 'Match par match',
     'ss.legendPoints': 'Points',
     'ss.legendFaults': 'Fautes',
-    'ss.legendBlocked': 'Contrées',
+    'ss.legendLost': 'Points subis (réception, défense, contrées)',
     'ss.legendPm': '+/−',
     'ss.noOpp': 'Adversaire ?',
     'ss.noDate': 'Sans date',
@@ -91,6 +97,7 @@ addStrings({
     'ss.k.sets': 'Sets won–lost',
     'ss.k.earned': 'Points earned / set',
     'ss.k.faults': 'Our faults / set',
+    'ss.k.reception': 'Their aces taken / set',
     'ss.k.offered': 'Offered by opponents / set',
     'ss.k.balance': 'Balance earned − faults / set',
     'ss.trend': 'Trend per match',
@@ -105,10 +112,10 @@ addStrings({
     'ss.h.server': 'Best server',
     'ss.h.attacker': 'Best attacker',
     'ss.h.blocker': 'Best blocker',
-    'ss.v.pts': '{n} pts',
-    'ss.v.aces': '{n} aces',
-    'ss.v.kills': '{n} attack kills',
-    'ss.v.blocks': '{n} blocks',
+    'ss.v.pts': '{n} pt|{n} pts',
+    'ss.v.aces': '{n} ace|{n} aces',
+    'ss.v.kills': '{n} attack pt|{n} attack pts',
+    'ss.v.blocks': '{n} block|{n} blocks',
     'ss.players': 'Players',
     'ss.totals': 'Totals',
     'ss.perSetMode': 'Per set',
@@ -117,6 +124,9 @@ addStrings({
     'ss.col.points': 'Points',
     'ss.col.faults': 'Faults',
     'ss.col.blocked': 'Blocked',
+    'ss.col.def': 'Def.',
+    'ss.col.def.title': 'Opponent attacks and tips not dug',
+    'ss.col.blocked.title': 'Attacks blocked',
     'ss.col.pm': '+/−',
     'ss.col.eff': 'Att. eff.',
     'ss.col.srv': 'Serves',
@@ -137,6 +147,8 @@ addStrings({
     'ss.m.points': 'Points',
     'ss.m.faults': 'Faults',
     'ss.m.blocked': 'Blocked',
+    'ss.m.reception': 'Reception',
+    'ss.m.defence': 'Defence',
     'ss.m.pm': '+/−',
     'ss.m.eff': 'Attack eff.',
     'ss.m.matches': 'Matches',
@@ -144,7 +156,7 @@ addStrings({
     'ss.playerChart': 'Match by match',
     'ss.legendPoints': 'Points',
     'ss.legendFaults': 'Faults',
-    'ss.legendBlocked': 'Blocked',
+    'ss.legendLost': 'Points lost on her (reception, defence, blocked)',
     'ss.legendPm': '+/−',
     'ss.noOpp': 'Opponent ?',
     'ss.noDate': 'No date',
@@ -154,7 +166,10 @@ addStrings({
 
 /* ───────────── helpers ───────────── */
 
-const FAULTS = OUR_ERROR_TYPES; // paper order
+const FAULTS = ['serve_err', 'rec_err', 'att_err', 'direct_err']; // paper order; reception is shown but is not one of our faults (see stats.js)
+const OURS = FAULTS.filter((k) => OUR_ERROR_TYPES.includes(k));
+const fi = (k) => FAULTS.indexOf(k) + 1; // number of a category: its colour and its sort key
+const lostOn = (e) => e.reception + e.defence + e.blocked; // points the opponent earned on her
 const isNum = (v) => typeof v === 'number' && isFinite(v);
 const div = (a, b) => (b > 0 ? a / b : null);
 
@@ -224,6 +239,7 @@ export function renderKeyFigures(season) {
     ${card(t('ss.k.sets'), html`<span class="pos">${r.setsWon}</span><i>–</i><span class="neg">${r.setsLost}</span>`)}
     ${card(t('ss.k.earned'), fmt1(per(s.earned)), 'ss-us')}
     ${card(t('ss.k.faults'), fmt1(per(s.faults)), 'ss-bad')}
+    ${card(t('ss.k.reception'), fmt1(per(s.oppAces)))}
     ${card(t('ss.k.offered'), fmt1(per(s.gifted)))}
     ${card(t('ss.k.balance'), html`<span class="${cls(balance)}">${signed1(balance)}</span>`)}
   </section>`;
@@ -235,7 +251,7 @@ function legend(items) {
   )}</div>`;
 }
 
-/** Stacked fault bars + earned-points line, one group per match. */
+/** Our faults stacked, reception errors in a bar of their own, earned points as a line; one group per match. */
 export function renderTrendChart(season, mode = 'set') {
   const ms = season.matches;
   const n = ms.length;
@@ -245,9 +261,10 @@ export function renderTrendChart(season, mode = 'set') {
   const W = Math.max(640, Math.round(padL + padR + n * slot));
   const sl = (W - padL - padR) / n;
   const val = (m, v) => (perSet ? div(v, m.setsPlayed) ?? 0 : v);
-  const stacks = ms.map((m) => FAULTS.map((k) => val(m, m.counts[k])));
+  const stacks = ms.map((m) => OURS.map((k) => val(m, m.counts[k])));
+  const recs = ms.map((m) => val(m, m.counts.rec_err));
   const earned = ms.map((m) => val(m, m.summary.earned));
-  const max = niceMax(Math.max(0, ...stacks.map((s) => s.reduce((a, b) => a + b, 0)), ...earned));
+  const max = niceMax(Math.max(0, ...stacks.map((s) => s.reduce((a, b) => a + b, 0)), ...recs, ...earned));
   const ch = H - padT - padB;
   const y = (v) => padT + ch - (v / max) * ch;
   const ticks = [0, 1, 2, 3, 4].map((i) => (max * i) / 4);
@@ -265,8 +282,11 @@ export function renderTrendChart(season, mode = 'set') {
       const y0 = y(acc + v);
       const h = y(acc) - y0;
       acc += v;
-      return html`<rect x="${cx(i) - bw / 2}" y="${y0}" width="${bw}" height="${Math.max(h, 0.5)}" rx="${h > 6 ? 3 : 1}" fill="var(--ss-f${k + 1})"><title>${t('short.' + FAULTS[k])} : ${perSet ? fmt1(v) : fmtInt(v)}</title></rect>`;
+      return html`<rect x="${cx(i) - bw / 2}" y="${y0}" width="${bw * 0.62}" height="${Math.max(h, 0.5)}" rx="${h > 6 ? 3 : 1}" fill="var(--ss-f${fi(OURS[k])})"><title>${t('short.' + OURS[k])} : ${perSet ? fmt1(v) : fmtInt(v)}</title></rect>`;
     });
+    if (recs[i] > 0) {
+      segs.push(html`<rect x="${cx(i) + bw * 0.18}" y="${y(recs[i])}" width="${bw * 0.32}" height="${Math.max(y(0) - y(recs[i]), 0.5)}" rx="2" fill="var(--ss-f${fi('rec_err')})"><title>${t('short.rec_err')} : ${perSet ? fmt1(recs[i]) : fmtInt(recs[i])}</title></rect>`);
+    }
     return html`<g class="ss-grp" data-match="${m.id}" role="link" tabindex="0" aria-label="${shortDate(m.date)} ${oppLabel(m)}">
       <rect class="ss-hit" x="${padL + sl * i}" y="0" width="${sl}" height="${H}"/>
       ${segs}
@@ -295,7 +315,7 @@ export function renderTrendCard(season, mode = 'set') {
       </div>
     </div>
     ${legend([
-      ...FAULTS.map((k, i) => [`var(--ss-f${i + 1})`, t('short.' + k)]),
+      ...[...OURS, 'rec_err'].map((k) => [`var(--ss-f${fi(k)})`, t('short.' + k)]),
       ['var(--us)', t('ss.legendEarned'), 'ss-sw-dot'],
     ])}
     <div class="ss-chart-scroll">${renderTrendChart(season, mode)}</div>
@@ -305,11 +325,11 @@ export function renderTrendCard(season, mode = 'set') {
 export function renderHighlights(season) {
   const h = highlights(season.players);
   const items = [
-    ['scorer', h.scorer, (v) => t('ss.v.pts', { n: v })],
+    ['scorer', h.scorer, (v) => tn('ss.v.pts', v)],
     ['plusMinus', h.plusMinus, (v) => signed(v)],
-    ['server', h.server, (v) => t('ss.v.aces', { n: v })],
-    ['attacker', h.attacker, (v) => t('ss.v.kills', { n: v })],
-    ['blocker', h.blocker, (v) => t('ss.v.blocks', { n: v })],
+    ['server', h.server, (v) => tn('ss.v.aces', v)],
+    ['attacker', h.attacker, (v) => tn('ss.v.kills', v)],
+    ['blocker', h.blocker, (v) => tn('ss.v.blocks', v)],
   ].filter(([, e]) => e);
   if (!items.length) return '';
   return html`<section class="ss-sec">
@@ -368,7 +388,8 @@ export function playerRow(p, mode = 'total') {
     sets,
     points: v(p.points),
     faults: v(p.faults),
-    ...Object.fromEntries(FAULTS.map((k, i) => ['f' + (i + 1), v(p.counts[k])])),
+    ...Object.fromEntries(FAULTS.map((k) => ['f' + fi(k), v(p.counts[k])])),
+    def: v(p.defence),
     blocked: v(p.blocked),
     pm: v(p.pm),
     eff: p.att.eff,
@@ -399,8 +420,9 @@ const COLS = [
   { key: 'sets', label: 'ss.col.sets', cls: 'n' },
   { key: 'points', label: 'ss.col.points', cls: 'n', two: true },
   { key: 'faults', label: 'ss.col.faults', cls: 'n', two: true },
-  ...FAULTS.map((k, i) => ({ key: 'f' + (i + 1), short: k, dot: i + 1, cls: 'n ss-fc' })),
-  { key: 'blocked', label: 'ss.col.blocked', cls: 'n' },
+  ...[...OURS, 'rec_err'].map((k) => ({ key: 'f' + fi(k), short: k, dot: fi(k), cls: 'n ss-fc' })),
+  { key: 'def', label: 'ss.col.def', title: 'ss.col.def.title', cls: 'n' },
+  { key: 'blocked', label: 'ss.col.blocked', title: 'ss.col.blocked.title', cls: 'n' },
   { key: 'pm', label: 'ss.col.pm', cls: 'n' },
   { key: 'eff', label: 'ss.col.eff', cls: 'n' },
   { key: 'srv', label: 'ss.col.srv', cls: 'n' },
@@ -417,7 +439,7 @@ export function renderPlayersTable(season, { sort = { key: 'number', dir: 'asc' 
     const label = c.short ? t('ss.fc.' + c.short) : t(c.label);
     if (!c.key) return html`<th>${label}</th>`;
     const active = sort.key === c.key;
-    return html`<th class="${c.cls}" title="${c.short ? t('type.' + c.short) : ''}" aria-sort="${active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}">
+    return html`<th class="${c.cls}" title="${c.short ? t('type.' + c.short) : c.title ? t(c.title) : ''}" aria-sort="${active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}">
       <button type="button" class="ss-th ${active ? 'on' : ''}" data-sort="${c.key}">
         ${c.dot ? html`<i class="ss-sw ss-sw-sq" style="--c:var(--ss-f${c.dot})"></i>` : ''}${label}<span class="ss-arrow">${active ? (sort.dir === 'asc' ? '▲' : '▼') : ''}</span>
       </button></th>`;
@@ -432,7 +454,8 @@ export function renderPlayersTable(season, { sort = { key: 'number', dir: 'asc' 
       <td class="n">${r.sets}</td>
       <td class="n"><b>${zeroSpan(num(r.points), r.points)}</b><small class="ss-alt">${ps ? t('ss.col.points').toLowerCase() + ' ' + alt(p.points) : t('ss.perSetUnit', { n: alt(p.points) })}</small></td>
       <td class="n"><b>${zeroSpan(num(r.faults), r.faults)}</b><small class="ss-alt">${ps ? t('ss.col.faults').toLowerCase() + ' ' + alt(p.faults) : t('ss.perSetUnit', { n: alt(p.faults) })}</small></td>
-      ${FAULTS.map((k, i) => html`<td class="n ss-fc">${zeroSpan(num(r['f' + (i + 1)]), r['f' + (i + 1)])}</td>`)}
+      ${[...OURS, 'rec_err'].map((k) => html`<td class="n ss-fc">${zeroSpan(num(r['f' + fi(k)]), r['f' + fi(k)])}</td>`)}
+      <td class="n">${zeroSpan(num(r.def), r.def)}</td>
       <td class="n">${zeroSpan(num(r.blocked), r.blocked)}</td>
       <td class="n"><span class="${cls(pmv)}">${ps ? signed1(pmv) : signed(pmv)}</span></td>
       <td class="n">${r.eff == null ? '–' : pct(r.eff)}</td>
@@ -470,7 +493,7 @@ export function renderMatchesTable(season) {
       <thead><tr>
         <th>${t('ss.col.date')}</th><th>${t('ss.col.opp')}</th><th>${t('ss.col.result')}</th><th>${t('ss.col.sets2')}</th>
         <th class="n">${t('ss.col.earned')}</th>
-        ${FAULTS.map((k, i) => html`<th class="n ss-fc" title="${t('type.' + k)}"><i class="ss-sw ss-sw-sq" style="--c:var(--ss-f${i + 1})"></i>${t('ss.fc.' + k)}</th>`)}
+        ${[...OURS, 'rec_err'].map((k) => html`<th class="n ss-fc" title="${t('type.' + k)}"><i class="ss-sw ss-sw-sq" style="--c:var(--ss-f${fi(k)})"></i>${t('ss.fc.' + k)}</th>`)}
         <th class="n">${t('ss.col.offered')}</th>
       </tr></thead>
       <tbody>${rows.map((m) => {
@@ -486,7 +509,7 @@ export function renderMatchesTable(season) {
             : '–'}${m.done ? '' : html` <span class="badge badge-live">${t('ss.live')}</span>`}</td>
           <td class="num ss-sc">${scores.map((s) => html`<span class="${s.us > s.them ? 'pos' : s.us < s.them ? 'neg' : ''}">${s.us}-${s.them}</span>`)}</td>
           <td class="n">${m.summary.earned}</td>
-          ${FAULTS.map((k) => html`<td class="n ss-fc">${zeroSpan(m.counts[k], m.counts[k])}</td>`)}
+          ${[...OURS, 'rec_err'].map((k) => html`<td class="n ss-fc">${zeroSpan(m.counts[k], m.counts[k])}</td>`)}
           <td class="n">${m.summary.gifted}</td>
         </tr>`;
       })}</tbody>
@@ -504,7 +527,7 @@ export function renderPlayerChart(season, p) {
   const W = Math.max(620, Math.round(padL + padR + n * slot));
   const sl = (W - padL - padR) / n;
   const up = Math.max(1, ...per.map((m) => (m ? m.points : 0)), ...per.map((m) => (m ? Math.max(m.pm, 0) : 0)));
-  const dn = Math.max(1, ...per.map((m) => (m ? m.faults + m.blocked : 0)), ...per.map((m) => (m ? Math.max(-m.pm, 0) : 0)));
+  const dn = Math.max(1, ...per.map((m) => (m ? m.faults + lostOn(m) : 0)), ...per.map((m) => (m ? Math.max(-m.pm, 0) : 0)));
   const U = niceMax(up), D = niceMax(dn);
   const ch = H - padT - padB;
   const unit = ch / (U + D);
@@ -524,7 +547,7 @@ export function renderPlayerChart(season, p) {
     return html`<g>
       ${e.points ? html`<rect x="${cx(i) - bw / 2}" y="${y(e.points)}" width="${bw}" height="${e.points * unit}" rx="3" fill="var(--good)"/>` : ''}
       ${e.faults ? html`<rect x="${cx(i) - bw / 2}" y="${y0}" width="${bw}" height="${e.faults * unit}" rx="3" fill="var(--bad)"/>` : ''}
-      ${e.blocked ? html`<rect x="${cx(i) - bw / 2}" y="${y0 + e.faults * unit}" width="${bw}" height="${e.blocked * unit}" rx="3" fill="var(--warn)"/>` : ''}
+      ${lostOn(e) ? html`<rect x="${cx(i) - bw / 2}" y="${y0 + e.faults * unit}" width="${bw}" height="${lostOn(e) * unit}" rx="3" fill="var(--warn)"/>` : ''}
       ${label}</g>`;
   });
   const pts = per.map((e, i) => (e ? [cx(i), y(e.pm), e.pm] : null));
@@ -560,18 +583,18 @@ export function renderPlayerSheet(season, p, { showTeam = false } = {}) {
     <div class="ss-pstats">
       ${stat(t('ss.m.matches'), p.matches)}${stat(t('ss.m.sets'), p.setsPlayed)}
       ${stat(t('ss.m.points'), p.points, 'pos')}${stat(t('ss.m.faults'), p.faults, p.faults ? 'neg' : '')}
-      ${stat(t('ss.m.blocked'), p.blocked)}${stat(t('ss.m.pm'), signed(p.pm), cls(p.pm))}
+      ${stat(t('ss.m.reception'), p.reception)}${stat(t('ss.m.defence'), p.defence)}${stat(t('ss.m.blocked'), p.blocked)}${stat(t('ss.m.pm'), signed(p.pm), cls(p.pm))}
       ${stat(t('ss.m.eff'), eff == null ? '–' : pct(eff))}
     </div>
     <div class="ss-pchart">
-      ${legend([['var(--good)', t('ss.legendPoints')], ['var(--bad)', t('ss.legendFaults')], ['var(--warn)', t('ss.legendBlocked')], ['var(--ink)', t('ss.legendPm'), 'ss-sw-dot']])}
+      ${legend([['var(--good)', t('ss.legendPoints')], ['var(--bad)', t('ss.legendFaults')], ['var(--warn)', t('ss.legendLost')], ['var(--ink)', t('ss.legendPm'), 'ss-sw-dot']])}
       <div class="ss-chart-scroll">${renderPlayerChart(season, p)}</div>
     </div>
     <div class="table-wrap"><table class="table ss-table">
-      <thead><tr><th>${t('ss.col.date')}</th><th>${t('ss.col.opp')}</th><th class="n">${t('ss.col.sets')}</th><th class="n">${t('ss.col.points')}</th><th class="n">${t('ss.col.faults')}</th><th class="n">${t('ss.col.blocked')}</th><th class="n">${t('ss.col.pm')}</th></tr></thead>
+      <thead><tr><th>${t('ss.col.date')}</th><th>${t('ss.col.opp')}</th><th class="n">${t('ss.col.sets')}</th><th class="n">${t('ss.col.points')}</th><th class="n">${t('ss.col.faults')}</th><th class="n">${t('ss.fc.rec_err')}</th><th class="n">${t('ss.col.def')}</th><th class="n">${t('ss.col.blocked')}</th><th class="n">${t('ss.col.pm')}</th></tr></thead>
       <tbody>${rows.map(
         ({ m, e }) => html`<tr class="ss-mrow" data-match="${m.id}" tabindex="0"><td class="num">${shortDate(m.date)}</td><td><b>${oppLabel(m)}</b>${showTeam && m.teamName ? html` <span class="ss-teamtag">${m.teamName}</span>` : ''}</td>
-          <td class="n">${e.sets}</td><td class="n">${e.points}</td><td class="n">${e.faults}</td><td class="n">${e.blocked}</td>
+          <td class="n">${e.sets}</td><td class="n">${e.points}</td><td class="n">${e.faults}</td><td class="n">${e.reception}</td><td class="n">${e.defence}</td><td class="n">${e.blocked}</td>
           <td class="n"><span class="${cls(e.pm)}">${signed(e.pm)}</span></td></tr>`
       )}</tbody>
     </table></div>`;

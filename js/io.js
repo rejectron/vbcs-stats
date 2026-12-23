@@ -7,11 +7,13 @@ import { store } from './store.js';
 import { t, tn, addStrings } from './i18n.js';
 import { toast, chooseDialog } from './ui.js';
 import { slug } from './fmt.js';
+import { folderSupported, folderStatus, saveToFolder, readFromFolder } from './folder.js';
 
 addStrings({
   fr: {
     'io.shared': 'Fichier prêt à être partagé',
     'io.downloaded': 'Fichier enregistré dans les téléchargements',
+    'io.folder.saved': 'Enregistré dans le dossier « {folder} » : {file}',
     'io.bad': 'Ce fichier n’est pas un export VBCS Stats.',
     'io.newer': 'Ce fichier vient d’une version plus récente de l’app. Mettez l’app à jour puis réessayez.',
     'io.match.imported': 'Match importé : {name}',
@@ -31,6 +33,7 @@ addStrings({
   en: {
     'io.shared': 'File ready to share',
     'io.downloaded': 'File saved to downloads',
+    'io.folder.saved': 'Saved in the folder “{folder}”: {file}',
     'io.bad': 'This file is not a VBCS Stats export.',
     'io.newer': 'This file comes from a newer version of the app. Update the app and try again.',
     'io.match.imported': 'Match imported: {name}',
@@ -82,14 +85,54 @@ export async function shareFile(filename, text, mime = 'application/json') {
   return 'downloaded';
 }
 
+/** Ids of the matches (or of the roster) a file holds. */
+function contentIds(text) {
+  const d = JSON.parse(text);
+  return [d.match, d.kind === 'team' ? d.team : null, ...(d.matches || [])].filter(Boolean).map((x) => x.id);
+}
+
+/**
+ * A name under which writing loses nothing: two matches against the same team on
+ * the same day, or two different selections, would otherwise replace each other.
+ */
+async function freeName(filename, text) {
+  const ids = new Set(contentIds(text));
+  for (let n = 1; ; n++) {
+    const name = n === 1 ? filename : filename.replace(/\.json$/, `_${n}.json`);
+    const old = await readFromFolder(name);
+    if (old == null) return name;
+    try {
+      if (contentIds(old).every((id) => ids.has(id))) return name;
+    } catch {
+      /* not one of ours: leave it alone */
+    }
+  }
+}
+
+async function toFolder(filename, text) {
+  const { state, name: folder } = await folderStatus();
+  if (state !== 'ready') return shareFile(filename, text);
+  const file = await freeName(filename, text);
+  if (!(await saveToFolder(file, text))) return shareFile(filename, text);
+  toast(t('io.folder.saved', { folder, file }), { tone: 'good', ms: 5000 });
+  return 'folder';
+}
+
+/**
+ * Into the chosen folder when there is one, otherwise share sheet or download.
+ * Without folder support nothing is awaited first: Safari only opens the share
+ * sheet straight from the tap.
+ */
+const deliver = (filename, text) => (folderSupported() ? toFolder(filename, text) : shareFile(filename, text));
+
 export const matchFileName = (m) => `VBCS_${m.date || 'match'}_${slug(m.team?.name)}_vs_${slug(m.opponent)}.json`;
 
 export function exportMatch(match) {
-  return shareFile(matchFileName(match), JSON.stringify(envelope('match', { match })));
+  return deliver(matchFileName(match), JSON.stringify(envelope('match', { match })));
 }
 
 export function exportTeam(team) {
-  return shareFile(`VBCS_equipe_${slug(team.name)}.json`, JSON.stringify(envelope('team', { team })));
+  return deliver(`VBCS_equipe_${slug(team.name)}.json`, JSON.stringify(envelope('team', { team })));
 }
 
 /** Several matches in one file. Kind stays `backup` so tablets on the previous version can import it. */
@@ -97,12 +140,14 @@ export function exportMatches(matches) {
   const d = todayISO();
   const ids = new Set(matches.map((m) => m.teamId));
   const teams = [...ids].map((id) => store.getTeam(id)).filter(Boolean);
-  return shareFile(`VBCS_${matches.length}-matchs_${d}.json`, JSON.stringify(envelope('backup', { teams, matches })));
+  return deliver(`VBCS_${matches.length}-matchs_${d}.json`, JSON.stringify(envelope('backup', { teams, matches })));
 }
 
+/** The full backup as text, without sharing it. */
+export const backupText = () => JSON.stringify(envelope('backup', { teams: store.teams, matches: store.matches }));
+
 export function exportBackup() {
-  const d = todayISO();
-  return shareFile(`VBCS_sauvegarde_${d}.json`, JSON.stringify(envelope('backup', { teams: store.teams, matches: store.matches })));
+  return deliver(`VBCS_sauvegarde_${todayISO()}.json`, backupText());
 }
 
 /** Opens the system file picker. Resolves with a File or null. */

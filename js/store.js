@@ -150,6 +150,17 @@ export const store = {
     return [...this.matches].sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.createdAt - a.createdAt);
   },
 
+  /* other on-device values (e.g. the chosen backup folder) */
+  getKV(key) {
+    return tx('kv', 'readonly', (s) => s.get(key));
+  },
+  setKV(key, value) {
+    return tx('kv', 'readwrite', (s) => s.put(value, key));
+  },
+  delKV(key) {
+    return tx('kv', 'readwrite', (s) => s.delete(key));
+  },
+
   /* settings */
   async saveSettings(patch = {}) {
     Object.assign(this.settings, patch);

@@ -5,6 +5,57 @@
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
 }
+.dt-where {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 0 12px;
+}
+.dt-where > div {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.dt-where dt {
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+.dt-where dd {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+.dt-folder {
+  overflow-wrap: anywhere;
+}
+.dt-folder-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  color: var(--good-ink);
+}
+.dt-folder-name svg {
+  flex: none;
+}
+.dt-folder-actions {
+  gap: 10px;
+}
+.dt-folder .dt-folder-unlock {
+  max-width: 100%;
+  white-space: normal;
+}
+.dt-flag {
+  display: inline-block;
+  max-width: 100%;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--brand-soft);
+  font-size: 15px;
+  -webkit-user-select: all;
+  user-select: all;
+}
 .dt-notice {
   display: flex;
   gap: 12px;
@@ -115,6 +166,9 @@
   padding: 18px 0 6px;
 }
 @media (max-width: 900px) {
+  .dt-where {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .dt-date {
     width: 88px;
   }

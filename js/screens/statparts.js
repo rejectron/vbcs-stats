@@ -4,8 +4,8 @@
  * styled by css/stats.css (which is loaded on every page, report included).
  */
 import { html, raw, icon, pct, signed } from '../ui.js';
-import { t, addStrings } from '../i18n.js';
-import { TYPES, OUR_POINT_TYPES, OUR_ERROR_TYPES, OPP_ERROR_TYPES, playerById } from '../model.js';
+import { t, tn, addStrings } from '../i18n.js';
+import { TYPES, OUR_POINT_TYPES, OUR_ERROR_TYPES, OPP_ERROR_TYPES, playerById, replay } from '../model.js';
 import { matchStats, highlights, summarize, zeroCounts } from '../stats.js';
 import { courtSVG, zoneOf, markSVG } from '../court.js';
 import { playerTag, eventText, usName, oppName } from '../fmt.js';
@@ -25,6 +25,12 @@ addStrings({
     'ms.bilan.theirs.total': 'Total points offerts',
     'ms.bilan.score': 'Score',
     'ms.sources': 'D’où viennent les points',
+    'ms.bilan.rec': 'Réception',
+    'ms.bilan.rec.row': 'Aces adverses reçus',
+    'ms.bilan.untracked': 'Points hors statistiques',
+    'ms.bilan.totalMatch': 'Total match',
+    'ms.untracked': 'Hors statistiques',
+    'ms.scoreonly': 'Set non suivi : seul le score est connu.',
     'ms.points': '{n} points',
     'ms.earned': 'Gagnés',
     'ms.offered': 'Offerts',
@@ -42,10 +48,11 @@ addStrings({
     'ms.hl.server': 'Meilleur service',
     'ms.hl.attacker': 'Meilleure attaquante',
     'ms.hl.blocker': 'Meilleur bloc',
-    'ms.hl.unit.pts': '{n} pts',
-    'ms.hl.unit.aces': '{n} aces',
-    'ms.hl.unit.kills': '{n} attaques',
-    'ms.hl.unit.blocks': '{n} blocs',
+    'ms.hl.unit.pts': '{n} pt|{n} pts',
+    'ms.hl.unit.aces': '{n} ace|{n} aces',
+    'ms.hl.unit.kills': '{n} pt|{n} pts',
+    'ms.hl.note.attacker': 'attaques + feintes',
+    'ms.hl.unit.blocks': '{n} bloc|{n} blocs',
     'ms.runs': 'Séries et temps morts',
     'ms.run.us': 'Plus longue série pour nous',
     'ms.run.them': 'Plus longue série adverse',
@@ -73,6 +80,18 @@ addStrings({
     'ms.col.rec': 'Réc.',
     'ms.col.dir': 'Dir.',
     'ms.col.blocked': 'Contr.',
+    'ms.col.def': 'Déf.',
+    'ms.col.lost': 'Points subis',
+    'ms.col.reception': 'Réception',
+    'ms.col.defence': 'Défense',
+    'ms.col.stuffed': 'Contrée',
+    'ms.inplay': 'Sans point',
+    'ms.inplay.x_serve': 'Services',
+    'ms.inplay.x_attack': 'Attaques',
+    'ms.inplay.x_tip': 'Feintes',
+    'ms.inplay.x_free': 'Free balls',
+    'ms.inplay.rec': 'Réceptions',
+    'ms.inplay.def': 'Défenses',
     'ms.col.pm': '+/−',
     'ms.col.won': 'Gagn.',
     'ms.col.ok': 'Réuss.',
@@ -81,6 +100,7 @@ addStrings({
     'ms.team.row': 'Équipe / ?',
     'ms.total.row': 'Total',
     'ms.players.hint': 'Touchez un titre pour trier, une joueuse pour le détail.',
+    'ms.players.pm': '+/− = points − fautes − points subis (ace reçu, attaque ou feinte non défendue, attaque contrée).',
     'ms.players.eff': 'Eff. = (réussies − fautes − contrées) / attaques. Il faut noter les attaques en jeu pour qu’elle soit exacte.',
     'ms.player.detail': 'Détail par set',
     'ms.player.map': 'Où ses balles ont atterri',
@@ -107,7 +127,9 @@ addStrings({
     'ms.key.ace': 'Ace',
     'ms.key.x_attack': 'Attaque en jeu',
     'ms.key.kill': 'Attaque gagnante',
-    'ms.key.tip': 'Feinte',
+    'ms.key.tip': 'Feinte gagnante',
+    'ms.key.x_tip': 'Feinte en jeu',
+    'ms.key.x_free': 'Free ball',
     'ms.key.block': 'Bloc',
     'ms.key.serve_err': 'Faute',
     'ms.flow.set': 'Set {n}',
@@ -151,6 +173,12 @@ addStrings({
     'ms.bilan.theirs.total': 'Total points offered',
     'ms.bilan.score': 'Score',
     'ms.sources': 'Where the points come from',
+    'ms.bilan.rec': 'Reception',
+    'ms.bilan.rec.row': 'Their aces taken',
+    'ms.bilan.untracked': 'Points not in the statistics',
+    'ms.bilan.totalMatch': 'Match total',
+    'ms.untracked': 'Not in the statistics',
+    'ms.scoreonly': 'Set not tracked: only the score is known.',
     'ms.points': '{n} points',
     'ms.earned': 'Earned',
     'ms.offered': 'Offered',
@@ -168,10 +196,11 @@ addStrings({
     'ms.hl.server': 'Best server',
     'ms.hl.attacker': 'Best attacker',
     'ms.hl.blocker': 'Best blocker',
-    'ms.hl.unit.pts': '{n} pts',
-    'ms.hl.unit.aces': '{n} aces',
-    'ms.hl.unit.kills': '{n} kills',
-    'ms.hl.unit.blocks': '{n} blocks',
+    'ms.hl.unit.pts': '{n} pt|{n} pts',
+    'ms.hl.unit.aces': '{n} ace|{n} aces',
+    'ms.hl.unit.kills': '{n} pt|{n} pts',
+    'ms.hl.note.attacker': 'attacks + tips',
+    'ms.hl.unit.blocks': '{n} block|{n} blocks',
     'ms.runs': 'Runs and time-outs',
     'ms.run.us': 'Our longest run',
     'ms.run.them': 'Their longest run',
@@ -199,6 +228,18 @@ addStrings({
     'ms.col.rec': 'Recep.',
     'ms.col.dir': 'Direct',
     'ms.col.blocked': 'Stuffed',
+    'ms.col.def': 'Def.',
+    'ms.col.lost': 'Points lost on her',
+    'ms.col.reception': 'Reception',
+    'ms.col.defence': 'Defence',
+    'ms.col.stuffed': 'Blocked',
+    'ms.inplay': 'No point',
+    'ms.inplay.x_serve': 'Serves',
+    'ms.inplay.x_attack': 'Attacks',
+    'ms.inplay.x_tip': 'Tips',
+    'ms.inplay.x_free': 'Free balls',
+    'ms.inplay.rec': 'Receptions',
+    'ms.inplay.def': 'Digs',
     'ms.col.pm': '+/−',
     'ms.col.won': 'Kills',
     'ms.col.ok': 'Kills',
@@ -207,6 +248,7 @@ addStrings({
     'ms.team.row': 'Team / ?',
     'ms.total.row': 'Total',
     'ms.players.hint': 'Tap a heading to sort, a player for details.',
+    'ms.players.pm': '+/− = points − faults − points lost on her (ace taken, attack or tip not dug, attack blocked).',
     'ms.players.eff': 'Eff. = (kills − errors − stuffed) / attacks. Log attacks kept in play for an exact figure.',
     'ms.player.detail': 'Detail by set',
     'ms.player.map': 'Where her balls landed',
@@ -233,7 +275,9 @@ addStrings({
     'ms.key.ace': 'Ace',
     'ms.key.x_attack': 'Attack in play',
     'ms.key.kill': 'Kill',
-    'ms.key.tip': 'Tip',
+    'ms.key.tip': 'Tip kill',
+    'ms.key.x_tip': 'Tip in play',
+    'ms.key.x_free': 'Free ball',
     'ms.key.block': 'Block',
     'ms.key.serve_err': 'Fault',
     'ms.flow.set': 'Set {n}',
@@ -284,16 +328,10 @@ export const hasEvents = (match) => match.sets.some((s) => s.events.length > 0);
 /** Per-set score chips: [25–21] coloured by result. */
 export function setChips(match) {
   return html`<span class="ms-chips">${match.sets.map((s) => {
-    const us = scoreOf(s, 'us');
-    const them = scoreOf(s, 'them');
+    const { us, them } = replay(s);
     const cls = !s.finished ? 'live' : us > them ? 'win' : us < them ? 'loss' : '';
     return html`<span class="ms-chip-set ${cls}" title="${t('ms.flow.set', { n: s.n })}"><small>${s.n}</small>${s.finished ? '' : html`<i>${t('ms.flow.live')}</i>`}<b class="num">${scoreText(us, them)}</b></span>`;
   })}</span>`;
-}
-function scoreOf(set, side) {
-  let n = 0;
-  for (const ev of set.events) if (TYPES[ev.type]?.winner === side) n++;
-  return n;
 }
 
 /* ───────────── Bilan (the paper sheet) ───────────── */
@@ -301,31 +339,43 @@ function scoreOf(set, side) {
 export function bilanTable(ms, { highlightSet = 0 } = {}) {
   const sets = ms.sets;
   const hl = (i) => (highlightSet && sets[i]?.n === highlightSet ? ' ms-hl' : '');
-  const typeRow = (type) => {
+  // a set known only by its score has no figures: a dash says so, a 0 would be a claim
+  const at = (i, n) => (sets[i].finished && !sets[i].tracked ? html`<td class="c zero${hl(i)}">${dash}</td>` : cell(n, 'c' + hl(i)));
+  const typeRow = (type, label = '') => {
     const arr = ms.bySet[type] || [];
     // under "Fautes adverses" the paper simply says "Faute de service", "Faute directe"
-    return html`<tr><td>${t('type.' + type.replace(/^opp_/, ''))}</td>${sets.map((_, i) => cell(arr[i] || 0, 'c' + hl(i)))}${cell(sumArr(arr), 'c ms-tot')}</tr>`;
+    return html`<tr><td>${label || t('type.' + type.replace(/^opp_/, ''))}</td>${sets.map((_, i) => at(i, arr[i] || 0))}${cell(sumArr(arr), 'c ms-tot')}</tr>`;
   };
   const totalRow = (label, types, tone) => {
     const per = sets.map((_, i) => types.reduce((n, k) => n + (ms.bySet[k]?.[i] || 0), 0));
-    return html`<tr class="sum ${tone}"><td>${label}</td>${sets.map((_, i) => cell(per[i], 'c' + hl(i)))}${cell(sumArr(per), 'c ms-tot')}</tr>`;
+    return html`<tr class="sum ${tone}"><td>${label}</td>${sets.map((_, i) => at(i, per[i]))}${cell(sumArr(per), 'c ms-tot')}</tr>`;
   };
+  const hasUntracked = sets.some((s) => s.untracked.us || s.untracked.them);
+  const all = sets.reduce((a, s) => ({ us: a.us + s.untracked.us, them: a.them + s.untracked.them }), { us: 0, them: 0 });
   const cols = sets.length + 2;
   return html`<div class="table-wrap"><table class="table ms-table ms-bilan">
-    <thead><tr><th></th>${sets.map((s, i) => html`<th class="c${hl(i)}">${t('common.set')} ${s.n}</th>`)}<th class="c ms-tot">${t('common.total')}</th></tr></thead>
+    <thead><tr><th></th>${sets.map((s, i) => html`<th class="c${hl(i)}">${t('common.set')} ${s.n}</th>`)}<th class="c ms-tot">${t(highlightSet && sets.length > 1 ? 'ms.bilan.totalMatch' : 'common.total')}</th></tr></thead>
     <tbody>
       <tr class="group"><td colspan="${cols}">${t('ms.bilan.ours')}</td></tr>
-      ${OUR_ERROR_TYPES.map(typeRow)}
+      ${OUR_ERROR_TYPES.map((k) => typeRow(k))}
       ${totalRow(t('ms.bilan.ours.total'), OUR_ERROR_TYPES, 'ms-sum-bad')}
+      <tr class="group"><td colspan="${cols}">${t('ms.bilan.rec')}</td></tr>
+      ${typeRow('rec_err', t('ms.bilan.rec.row'))}
       <tr class="group"><td colspan="${cols}">${t('ms.bilan.theirs')}</td></tr>
-      ${OPP_ERROR_TYPES.map(typeRow)}
+      ${OPP_ERROR_TYPES.map((k) => typeRow(k))}
       ${totalRow(t('ms.bilan.theirs.total'), OPP_ERROR_TYPES, 'ms-sum-good')}
+      ${hasUntracked
+        ? html`<tr class="ms-untracked-row"><td>${t('ms.bilan.untracked')}</td>${sets.map((s, i) => html`<td class="c num${hl(i)} ${s.untracked.us || s.untracked.them ? '' : 'zero'}">${untrackedText(s.untracked)}</td>`)}<td class="c num ms-tot">${untrackedText(all)}</td></tr>`
+        : ''}
     </tbody>
     <tfoot><tr class="ms-score-row"><td>${t('ms.bilan.score')}</td>${sets.map(
       (s, i) => html`<td class="c num${hl(i)}">${scoreText(s.score.us, s.score.them)}</td>`
     )}<td class="c num ms-tot">${scoreText(ms.setsWon.us, ms.setsWon.them)}</td></tr></tfoot>
   </table></div>`;
 }
+
+/** "8–3": points added to each side by hand (with a sign when some were taken away). */
+const untrackedText = (u) => (u.us || u.them ? (u.us < 0 || u.them < 0 ? `${signed(u.us)} / ${signed(u.them)}` : scoreText(u.us, u.them)) : dash);
 
 /* ───────────── Where the points come from ───────────── */
 
@@ -339,12 +389,12 @@ function bar(segs) {
     )}</div>`;
 }
 
-function barBlock(side, name, segs) {
-  const earned = segs.filter((s) => !s.gift);
+function barBlock(side, name, segs, untracked = 0) {
+  const earned = segs.filter((s) => !s.gift && !s.off);
   const gifts = segs.filter((s) => s.gift);
   const eSum = earned.reduce((n, s) => n + s.value, 0);
   const gSum = gifts.reduce((n, s) => n + s.value, 0);
-  const total = eSum + gSum;
+  const total = eSum + gSum + untracked; // = the score
   const legend = (list) =>
     list.map((s) => html`<li><i class="ms-sw ${s.cls}"></i><span>${s.label}</span><b class="num ${s.value ? '' : 'zero'}">${s.value}</b></li>`);
   return html`<div class="ms-src ms-src-${side}">
@@ -354,30 +404,35 @@ function barBlock(side, name, segs) {
       <div><h4>${t('ms.earned')} <b class="num">${eSum}</b></h4><ul>${legend(earned)}</ul></div>
       <div><h4>${t('ms.offered')} <b class="num">${gSum}</b></h4><ul>${legend(gifts)}</ul></div>
     </div>
+    ${untracked ? html`<p class="ms-src-off"><i class="ms-sw ms-untracked"></i>${t('ms.untracked')} <b class="num">${untracked > 0 ? untracked : signed(untracked)}</b></p>` : ''}
   </div>`;
 }
 
-export function pointsBreakdown(counts, match) {
+/** untracked: { us, them } points of the score that no figure explains (see stats.js) */
+export function pointsBreakdown(counts, match, untracked = { us: 0, them: 0 }) {
   const s = summarize(counts);
   const c = counts;
+  // points of the score that no statistic explains: a grey end to the bar, so it adds up to the score
+  const off = (n) => (n > 0 ? [{ value: n, cls: 'ms-untracked', off: true }] : []);
   const us = [
     { label: t('ms.src.ace'), value: c.ace, cls: 'ms-us-1' },
     { label: t('ms.src.kill'), value: c.kill, cls: 'ms-us-2' },
     { label: t('ms.src.tip'), value: c.tip, cls: 'ms-us-3' },
     { label: t('ms.src.block'), value: c.block, cls: 'ms-us-4' },
     { label: t('ms.src.us.gift'), value: s.gifted, cls: 'ms-us-gift', gift: true },
+    ...off(untracked.us),
   ];
-  const offeredByUs = s.faults - c.rec_err;
   const them = [
     { label: t('ms.src.them.ace'), value: c.rec_err, cls: 'ms-them-1' },
     { label: t('ms.src.kill'), value: c.opp_kill, cls: 'ms-them-2' },
     { label: t('ms.src.tip'), value: c.opp_tip, cls: 'ms-them-3' },
     { label: t('ms.src.block'), value: c.opp_block, cls: 'ms-them-4' },
-    { label: t('ms.src.them.gift'), value: offeredByUs, cls: 'ms-them-gift', gift: true },
+    { label: t('ms.src.them.gift'), value: s.faults, cls: 'ms-them-gift', gift: true },
+    ...off(untracked.them),
   ];
   return html`<div class="ms-sources">
-    ${barBlock('us', usName(match), us)}
-    ${barBlock('them', oppName(match), them)}
+    ${barBlock('us', usName(match), us, untracked.us)}
+    ${barBlock('them', oppName(match), them, untracked.them)}
     <p class="ms-hint">${t('ms.src.hint.us')}<br>${t('ms.src.hint.them')}</p>
   </div>`;
 }
@@ -399,7 +454,7 @@ export function highlightCards(players) {
       <span class="ms-star">${icon('star', 18)}</span>
       <div class="ms-hl-label">${t('ms.hl.' + key)}</div>
       <div class="ms-hl-who">${jerseyOf(v.player)}<strong>${v.player.name ? v.player.name.trim().split(/\s+/)[0] : playerTag(v.player)}</strong></div>
-      <div class="ms-hl-val num">${unit ? t(unit, { n: v.value }).replace(v.value === 1 ? /s$/ : /$^/, '') : signed(v.value)}</div>
+      <div class="ms-hl-val num">${unit ? tn(unit, v.value) : signed(v.value)}${key === 'attacker' ? html`<small>${t('ms.hl.note.attacker')}</small>` : ''}</div>
     </div>`
   )}</div>`;
 }
@@ -428,17 +483,21 @@ export function setNotesList(ms, match) {
 export function derive(counts) {
   const points = sum(counts, OUR_POINT_TYPES);
   const faults = sum(counts, OUR_ERROR_TYPES);
+  const reception = counts.rec_err || 0;
+  const defence = (counts.opp_kill || 0) + (counts.opp_tip || 0);
   const blocked = counts.opp_block || 0;
   const kills = (counts.kill || 0) + (counts.tip || 0);
   const errors = counts.att_err || 0;
-  const inPlay = counts.x_attack || 0;
+  const inPlay = (counts.x_attack || 0) + (counts.x_tip || 0);
   const total = kills + errors + blocked + inPlay;
   return {
     counts,
     points,
     faults,
+    reception,
+    defence,
     blocked,
-    pm: points - faults - blocked,
+    pm: points - faults - reception - defence - blocked,
     att: { kills, errors, blocked, inPlay, total, eff: total ? (kills - errors - blocked) / total : null },
     srv: { total: (counts.ace || 0) + (counts.serve_err || 0) + (counts.x_serve || 0), aces: counts.ace || 0, errors: counts.serve_err || 0, known: false },
     setsPlayed: 0,
@@ -459,10 +518,11 @@ function playerColumns(hasInPlay) {
     n('block', t('ms.col.block'), c('block'), { group: 'pts' }),
     { ...n('flt', t('ms.col.total'), (p) => p.faults, { group: 'err' }), cell: (p) => html`<td class="c ms-strong ${p.faults ? 'neg' : 'zero'}">${p.faults}</td>`, cls: 'ms-gstart' },
     n('serve_err', t('ms.col.srv'), c('serve_err'), { group: 'err' }),
-    n('rec_err', t('ms.col.rec'), c('rec_err'), { group: 'err' }),
     n('att_err', t('ms.col.att'), c('att_err'), { group: 'err' }),
     n('direct_err', t('ms.col.dir'), c('direct_err'), { group: 'err' }),
-    { ...n('blocked', t('ms.col.blocked'), (p) => p.blocked), cls: 'ms-gstart' },
+    { ...n('rec_err', t('ms.col.rec'), (p) => p.reception, { group: 'lost' }), cls: 'ms-gstart' },
+    n('def', t('ms.col.def'), (p) => p.defence, { group: 'lost' }),
+    n('blocked', t('ms.col.blocked'), (p) => p.blocked, { group: 'lost' }),
     {
       key: 'pm',
       label: t('ms.col.pm'),
@@ -495,7 +555,7 @@ function playerColumns(hasInPlay) {
   return cols;
 }
 
-const GROUPS = { pts: 'ms.col.points', err: 'ms.col.faults', att: 'ms.col.attack', srv: 'ms.col.serve' };
+const GROUPS = { pts: 'ms.col.points', err: 'ms.col.faults', lost: 'ms.col.lost', att: 'ms.col.attack', srv: 'ms.col.serve' };
 
 /** Sorts a copy of the player stats. dir: 1 ascending, -1 descending. */
 export function sortPlayerStats(players, key = 'num', dir = 1, hasInPlay = false) {
@@ -516,7 +576,7 @@ export function sortPlayerStats(players, key = 'num', dir = 1, hasInPlay = false
  *   opts.compact   report mode: tighter, no sticky columns
  */
 export function playerTable(ms, { sort = { key: 'num', dir: 1 }, interactive = true, compact = false } = {}) {
-  const hasInPlay = ms.players.some((p) => p.att.inPlay > 0) || ms.counts.x_attack > 0;
+  const hasInPlay = tableHasInPlay(ms);
   const cols = playerColumns(hasInPlay);
   const rows = sortPlayerStats(ms.players, sort.key, sort.dir, hasInPlay);
   const th = (col, extra = '') => {
@@ -543,6 +603,10 @@ export function playerTable(ms, { sort = { key: 'num', dir: 1 }, interactive = t
   const team = derive(mergeCounts(ms.teamCounts));
   const showTeam = hasAnyUs(ms.teamCounts);
   const total = derive(ms.counts);
+  // their attacks count here only when a player was named, so the row is the sum of the ones above
+  total.pm += total.defence;
+  total.defence = ms.players.reduce((n, p) => n + p.defence, 0);
+  total.pm -= total.defence;
   total.srv.known = true;
   total.srv.total = ms.players.reduce((n, p) => n + p.srv.total, 0) + (showTeam ? team.srv.total : 0);
   const trow = (label, p, cls) =>
@@ -562,7 +626,7 @@ const mergeCounts = (c) => ({ ...zeroCounts(), ...c });
 const hasAnyUs = (c) => Object.keys(TYPES).some((k) => (c[k] || 0) > 0);
 
 /** Players tab's helper: does the table show attack efficiency? */
-export const tableHasInPlay = (ms) => ms.players.some((p) => p.att.inPlay > 0) || ms.counts.x_attack > 0;
+export const tableHasInPlay = (ms) => ms.players.some((p) => p.att.inPlay > 0) || ms.counts.x_attack + ms.counts.x_tip > 0;
 
 /* ───────────── Player detail (sheet) ───────────── */
 
@@ -575,6 +639,11 @@ export function playerDetail(match, ms, player) {
       : `${player.att.kills} · ${player.att.errors} ${t('ms.col.faults').toLowerCase()}`
     : dash;
   const srvTxt = player.srv.total || player.srv.known ? `${player.srv.total} · ${t('ms.srv.sub', { a: player.srv.aces, e: player.srv.errors })}` : dash;
+  const pc = player.counts;
+  const inPlay = [
+    ['x_serve', pc.x_serve], ['x_attack', pc.x_attack], ['x_tip', pc.x_tip], ['x_free', pc.x_free],
+    ['rec', pc.x_opp_serve], ['def', pc.x_opp_attack + pc.x_opp_tip + pc.x_opp_free],
+  ].filter(([, n]) => n);
   // per-set figures: one matchStats() per set, so the table matches what the filter would show
   const perSet = match.sets.map((s) => {
     const m = matchStats(match, { sets: [s.n] });
@@ -582,24 +651,27 @@ export function playerDetail(match, ms, player) {
   });
   const marks = ms.marks.filter((m) => m.playerId === player.id);
   return html`<div class="ms-pdetail">
-    <div class="ms-tiles ms-tiles-5">
+    <div class="ms-tiles ms-tiles-7">
       ${tile(t('ms.col.points'), player.points, 'good')}
       ${tile(t('ms.col.faults'), player.faults, 'bad')}
-      ${tile(t('ms.col.blocked'), player.blocked)}
+      ${tile(t('ms.col.reception'), player.reception)}
+      ${tile(t('ms.col.defence'), player.defence)}
+      ${tile(t('ms.col.stuffed'), player.blocked)}
       ${tile(t('ms.col.pm'), signed(player.pm), player.pm > 0 ? 'good' : player.pm < 0 ? 'bad' : '')}
       ${tile(t('ms.col.sets'), player.setsPlayed)}
     </div>
     <div class="ms-pd-lines">
       <div><span>${t('ms.col.attack')}</span><b class="num">${attackTxt}</b></div>
       <div><span>${t('ms.col.serve')}</span><b class="num">${srvTxt}</b></div>
+      ${inPlay.length ? html`<div><span>${t('ms.inplay')}</span><b class="num">${inPlay.map(([k, n]) => `${t('ms.inplay.' + k)} ${n}`).join(' · ')}</b></div>` : ''}
     </div>
     <h4 class="ms-sub-title">${t('ms.player.detail')}</h4>
     <div class="table-wrap"><table class="table ms-table">
-      <thead><tr><th>${t('common.set')}</th><th class="c">${t('ms.col.points')}</th><th class="c">${t('ms.col.faults')}</th><th class="c">${t('ms.col.blocked')}</th><th class="c">${t('ms.col.pm')}</th><th class="c">${t('ms.col.attack')}</th></tr></thead>
+      <thead><tr><th>${t('common.set')}</th><th class="c">${t('ms.col.points')}</th><th class="c">${t('ms.col.faults')}</th><th class="c">${t('ms.col.rec')}</th><th class="c">${t('ms.col.def')}</th><th class="c">${t('ms.col.blocked')}</th><th class="c">${t('ms.col.pm')}</th><th class="c">${t('ms.col.attack')}</th></tr></thead>
       <tbody>${perSet.map(({ n, p }) =>
         p
-          ? html`<tr><td>${t('common.set')} ${n}</td>${cell(p.points)}${cell(p.faults)}${cell(p.blocked)}<td class="c ${p.pm > 0 ? 'pos' : p.pm < 0 ? 'neg' : 'zero'}">${signed(p.pm)}</td>${cell(p.att.kills)}</tr>`
-          : html`<tr><td>${t('common.set')} ${n}</td><td class="c zero" colspan="5">${dash}</td></tr>`
+          ? html`<tr><td>${t('common.set')} ${n}</td>${cell(p.points)}${cell(p.faults)}${cell(p.reception)}${cell(p.defence)}${cell(p.blocked)}<td class="c ${p.pm > 0 ? 'pos' : p.pm < 0 ? 'neg' : 'zero'}">${signed(p.pm)}</td>${cell(p.att.kills)}</tr>`
+          : html`<tr><td>${t('common.set')} ${n}</td><td class="c zero" colspan="7">${dash}</td></tr>`
       )}</tbody>
     </table></div>
     <h4 class="ms-sub-title">${t('ms.player.map')}</h4>
@@ -687,7 +759,9 @@ export function courtKey() {
     ['ace', { to: { x: 0, y: 0 } }],
     ['x_attack', { from: { x: -1.5, y: 0 }, to: { x: 1.4, y: 0 } }],
     ['kill', { from: { x: -1.5, y: 0 }, to: { x: 1.4, y: 0 } }],
+    ['x_tip', { to: { x: 0, y: 0 } }],
     ['tip', { to: { x: 0, y: 0 } }],
+    ['x_free', { to: { x: 0, y: 0 } }],
     ['block', { to: { x: 0, y: 0 } }],
     ['serve_err', { to: { x: 0, y: 0 } }],
   ];
@@ -716,7 +790,7 @@ export function timeoutPositions(set) {
   const out = [];
   let rallies = 0;
   for (const ev of set.events) {
-    if (TYPES[ev.type]?.winner) rallies++;
+    if (TYPES[ev.type]?.winner || ev.type === 'adj' || ev.type === 'final') rallies++; // as in the timeline
     else if (ev.type === 'timeout') out.push({ at: rallies, side: ev.side === 'them' ? 'them' : 'us' });
   }
   return out;
@@ -724,7 +798,7 @@ export function timeoutPositions(set) {
 
 export function scoreChart(ss, match, set, { cls = '' } = {}) {
   const tl = ss.timeline;
-  if (!tl.length) return html`<p class="ms-hint">${t('ms.flow.none')}</p>`;
+  if (!ss.tracked) return html`<p class="ms-hint">${t(ss.score.us + ss.score.them ? 'ms.scoreonly' : 'ms.flow.none')}</p>`;
   const W = 760;
   const H = 250;
   const m = { l: 36, r: 46, t: 22, b: 34 };
@@ -772,8 +846,17 @@ export function chartLegend(match) {
 }
 
 export function rallyList(ss, match) {
-  if (!ss.timeline.length) return html`<p class="ms-hint">${t('ms.flow.none')}</p>`;
+  if (!ss.tracked) return html``; // the chart above already says why there is nothing
   return html`<ol class="ms-rallies">${ss.timeline.map((p) => {
+    if (p.untracked) {
+      return html`<li class="off">
+        <span class="ms-r-n num">${p.n}</span>
+        <span class="ms-r-score num"><b>${p.us}</b>${dash}<b>${p.them}</b></span>
+        <span class="ms-r-who"></span>
+        <span class="ms-r-txt">${eventText(p.ev, match)}</span>
+        <span class="ms-r-srv"></span>
+      </li>`;
+    }
     const server = p.serving === 'us' ? (p.server ? playerTag(playerById(match, p.server)) : usName(match)) : oppName(match);
     return html`<li class="${p.winner === 'us' ? 'win' : 'loss'}">
       <span class="ms-r-n num">${p.n}</span>

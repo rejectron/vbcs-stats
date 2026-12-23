@@ -3,14 +3,21 @@
  * Vocabulary
  *   counts      { [eventType]: number } for every key of TYPES
  *   our points  earned = ace + kill + tip + block; given to us = opponent faults
- *   our faults  serve_err + rec_err + att_err + direct_err (the paper's "Nos fautes", without "Bloc touché faux")
+ *   our faults  serve_err + att_err + direct_err: the points we give away
+ *   reception   rec_err: their ace on one of ours. Counted apart from our faults, because a
+ *               good serve earns that point; every screen uses this same split
+ *   defence     opp_kill + opp_tip, when the player who was beaten is named
  *   blocked     opp_block: our attack stuffed by their block (a lost point, not a "faute")
+ *   untracked   points of the score that were never logged (added with +/−, or a set
+ *               entered by its score): in the score, in no other figure
  */
 import {
   TYPES,
   OUR_POINT_TYPES,
   OUR_ERROR_TYPES,
   OPP_ERROR_TYPES,
+  BEATEN_TYPES,
+  trackedRallies,
   replay,
   sortPlayers,
   setterPosition,
@@ -31,12 +38,12 @@ export function summarize(counts) {
   const oppEarned = counts.opp_kill + counts.opp_tip + counts.opp_block;
   return {
     pointsUs: earned + gifted,
-    pointsThem: faults + oppEarned,
+    pointsThem: faults + counts.rec_err + oppEarned,
     earned, // our winners
     gifted, // opponent faults
-    faults, // our faults (= points offered to them)
-    oppEarned, // their winners, excluding aces (those are our reception faults)
-    oppAces: counts.rec_err,
+    faults, // our faults (= points offered to them), reception excluded
+    oppEarned, // their winners, excluding aces (see oppAces)
+    oppAces: counts.rec_err, // = our reception faults
   };
 }
 
@@ -48,9 +55,11 @@ function emptyPlayerStat(p) {
     pos: p.pos,
     counts: zeroCounts(),
     points: 0, // ace + kill + tip + block
-    faults: 0, // the five "Nos fautes" categories
+    faults: 0, // serve + attack + direct
+    reception: 0, // aces taken on her
+    defence: 0, // their attacks and tips that beat her
     blocked: 0, // attacks stuffed
-    pm: 0, // points − faults − blocked
+    pm: 0, // points − every point lost on her (faults, reception, defence, blocked)
     att: { kills: 0, errors: 0, blocked: 0, inPlay: 0, total: 0, eff: null }, // eff = (kills − errors − blocked) / total
     srv: { total: 0, aces: 0, errors: 0, won: 0, lost: 0, known: false }, // rallies served (needs a lineup)
     setsPlayed: 0,
@@ -61,12 +70,14 @@ function finishPlayerStat(s) {
   const c = s.counts;
   s.points = sum(c, OUR_POINT_TYPES);
   s.faults = sum(c, OUR_ERROR_TYPES);
+  s.reception = c.rec_err;
+  s.defence = c.opp_kill + c.opp_tip;
   s.blocked = c.opp_block;
-  s.pm = s.points - s.faults - s.blocked;
+  s.pm = s.points - s.faults - sum(c, BEATEN_TYPES);
   s.att.kills = c.kill + c.tip;
   s.att.errors = c.att_err;
   s.att.blocked = c.opp_block;
-  s.att.inPlay = c.x_attack;
+  s.att.inPlay = c.x_attack + c.x_tip; // a free ball is not an attack
   s.att.total = s.att.kills + s.att.errors + s.att.blocked + s.att.inPlay;
   s.att.eff = s.att.total ? (s.att.kills - s.att.errors - s.att.blocked) / s.att.total : null;
   s.srv.aces = c.ace;
@@ -81,6 +92,10 @@ function longestRuns(points) {
   let side = null;
   let len = 0;
   for (const p of points) {
+    if (p.untracked) {
+      side = null; // what happened there is unknown: a run never goes across it
+      continue;
+    }
     if (p.winner === side) len++;
     else {
       side = p.winner;
@@ -95,7 +110,7 @@ function longestRuns(points) {
 export function setStats(match, set) {
   const st = replay(set);
   const counts = zeroCounts();
-  for (const ev of set.events) if (TYPES[ev.type]) counts[ev.type]++;
+  if (!set.scoreOnly) for (const ev of set.events) if (TYPES[ev.type]) counts[ev.type]++;
   const finished = !!set.finished;
   return {
     n: set.n,
@@ -104,8 +119,13 @@ export function setStats(match, set) {
     score: { us: st.us, them: st.them },
     counts,
     summary: summarize(counts),
-    /** one entry per rally: { n, us, them, winner, type, playerId, serving, server } */
-    timeline: st.points.map((p, i) => ({
+    /** rallies in the statistics; 0 = only the score of this set is known */
+    tracked: trackedRallies(set),
+    scoreOnly: !!set.scoreOnly,
+    /** points of the score that no statistic explains */
+    untracked: set.scoreOnly ? { us: st.us, them: st.them } : { ...st.untracked },
+    /** one entry per rally: { n, us, them, winner, type, playerId, serving, server, untracked } */
+    timeline: (set.scoreOnly ? [] : st.points).map((p, i) => ({
       n: i + 1,
       us: p.us,
       them: p.them,
@@ -114,8 +134,9 @@ export function setStats(match, set) {
       playerId: p.ev.playerId || null,
       serving: p.servingBefore,
       server: p.servingBefore === 'us' && p.lineupBefore ? p.lineupBefore[0] : null,
+      ...(p.untracked ? { untracked: true, ev: p.ev } : {}),
     })),
-    runs: longestRuns(st.points),
+    runs: longestRuns(set.scoreOnly ? [] : st.points),
     timeouts: st.timeouts,
     subs: st.subs,
     hasLineup: !!set.lineup,
@@ -141,6 +162,7 @@ export function setStats(match, set) {
  *               keyed by the player in position I; empty when no lineup was entered
  *   runs        { us, them } longest runs over the included sets
  *   marks       events with a location, each { ...event, set: n }
+ *   untracked   { us, them } points of the included sets that are only in the score
  */
 export function matchStats(match, { sets: only = null } = {}) {
   const sets = match.sets.map((s) => setStats(match, s));
@@ -161,6 +183,7 @@ export function matchStats(match, { sets: only = null } = {}) {
   const runs = { us: 0, them: 0 };
   const marks = [];
   const setsWon = { us: 0, them: 0 };
+  const untracked = { us: 0, them: 0 };
 
   for (const set of match.sets) {
     const ss = sets[set.n - 1] || setStats(match, set);
@@ -168,6 +191,9 @@ export function matchStats(match, { sets: only = null } = {}) {
     else if (ss.won === false) setsWon.them++;
     if (!include(set.n)) continue;
     addCounts(counts, ss.counts);
+    untracked.us += ss.untracked.us;
+    untracked.them += ss.untracked.them;
+    if (ss.scoreOnly || (set.finished && !ss.tracked)) continue; // only its score is known: nobody "played" it here
     runs.us = Math.max(runs.us, ss.runs.us);
     runs.them = Math.max(runs.them, ss.runs.them);
 
@@ -186,7 +212,7 @@ export function matchStats(match, { sets: only = null } = {}) {
           s.counts[ev.type]++;
           appeared.add(ev.playerId);
         }
-      } else if (def.player) {
+      } else if (def.player && def.player !== 'opt') {
         teamCounts[ev.type]++;
       }
     }
@@ -198,7 +224,7 @@ export function matchStats(match, { sets: only = null } = {}) {
     // serving and rotation figures need to know who was where at each rally
     const st = replay(set);
     for (const p of st.points) {
-      if (!p.lineupBefore) continue;
+      if (!p.lineupBefore || p.untracked) continue;
       const p1 = p.lineupBefore[0];
       if (!rot.has(p1)) {
         rot.set(p1, { p1, setterPos: setterPosition(match, p.lineupBefore), serveWon: 0, serveLost: 0, recvWon: 0, recvLost: 0 });
@@ -244,6 +270,7 @@ export function matchStats(match, { sets: only = null } = {}) {
     rotations,
     runs,
     marks,
+    untracked,
   };
 }
 
@@ -270,11 +297,11 @@ export function highlights(players) {
  * Season view over many matches of one team (teamId; null = every match).
  * Returns
  *   matches   chronological [{ id, date, opponent, place, done, setsWon, setScores:[{us,them}],
- *               setsPlayed, counts, summary, faultsPerSet, pointsPerSet }]
+ *               setsPlayed (sets with statistics), counts, summary, faultsPerSet, pointsPerSet }]
  *   record    { won, lost, setsWon, setsLost }
  *   counts, summary, setsPlayed
  *   players   like matchStats().players plus matches (played) and perMatch:
- *               [{ matchId, points, faults, blocked, pm, sets }] aligned with `matches`
+ *               [{ matchId, points, faults, reception, defence, blocked, pm, sets }] aligned with `matches`
  *               (null where the player did not play)
  */
 export function seasonStats(matches, teamId = null) {
@@ -289,7 +316,7 @@ export function seasonStats(matches, teamId = null) {
 
   list.forEach((m, mi) => {
     const ms = matchStats(m);
-    const played = ms.sets.filter((s) => s.score.us + s.score.them > 0).length;
+    const played = ms.sets.filter((s) => s.tracked > 0).length; // averages per set: only sets that were tracked
     setsPlayed += played;
     addCounts(counts, ms.counts);
     record.setsWon += ms.setsWon.us;
@@ -334,7 +361,7 @@ export function seasonStats(matches, teamId = null) {
         a.srv.won += p.srv.won;
         a.srv.lost += p.srv.lost;
       }
-      a.perMatch[mi] = { matchId: m.id, points: p.points, faults: p.faults, blocked: p.blocked, pm: p.pm, sets: p.setsPlayed };
+      a.perMatch[mi] = { matchId: m.id, points: p.points, faults: p.faults, reception: p.reception, defence: p.defence, blocked: p.blocked, pm: p.pm, sets: p.setsPlayed };
     }
   });
 

@@ -13,13 +13,16 @@ export function playerTag(p) {
 export function eventText(ev, match) {
   if (TYPES[ev.type]) {
     const label = t('type.' + ev.type);
-    if (!TYPES[ev.type].player) return label;
+    const who = TYPES[ev.type].player;
+    if (!who || (who === 'opt' && !ev.playerId)) return label;
     return `${label} · ${playerTag(playerById(match, ev.playerId))}`;
   }
   if (ev.type === 'sub') {
     return `${t('meta.sub')} · ${playerTag(playerById(match, ev.in))} ↔ ${playerTag(playerById(match, ev.out))}`;
   }
   if (ev.type === 'timeout') return `${t('meta.timeout')} · ${ev.side === 'them' ? oppName(match) : usName(match)}`;
+  if (ev.type === 'adj') return t(ev.d < 0 ? 'meta.adj.minus' : 'meta.adj.plus', { name: ev.side === 'them' ? oppName(match) : usName(match) });
+  if (ev.type === 'final') return t('meta.final.score', { us: ev.us, them: ev.them });
   return t('meta.' + ev.type);
 }
 

@@ -3,6 +3,7 @@ import { store } from './store.js';
 import { setLang, t } from './i18n.js';
 import { html, icon, toast } from './ui.js';
 import { registerOffline, updateReady, applyUpdate } from './offline.js';
+import { startFolderBackup, folderStatus } from './folder.js';
 
 /* Routes. `rail` = which side-rail entry is highlighted; no rail = full-screen. */
 const ROUTES = [
@@ -105,6 +106,14 @@ async function boot() {
   document.addEventListener('gesturestart', (e) => e.preventDefault());
   document.addEventListener('dblclick', (e) => e.preventDefault());
   await render();
+
+  // On a computer the coach may have chosen a folder that receives a copy of everything.
+  // After a browser restart the permission can be gone: say so once, never during a match.
+  startFolderBackup();
+  folderStatus().then(({ state, name }) => {
+    if (state !== 'locked' || /\/live$/.test(location.hash)) return;
+    toast(t('app.folderLocked', { name }), { action: t('nav.data'), onAction: () => navigate('/data'), ms: 12000 });
+  });
 
   // keep the whole app on the tablet: gyms often have no network
   // A new version is announced once, and never on top of a match being tracked: it waits

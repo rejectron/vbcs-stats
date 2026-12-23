@@ -5,7 +5,7 @@ import { html, on, icon, toast, confirmDialog } from '../ui.js';
 import { loadDemo } from './home.js';
 import { offlineStatus, isStandalone, checkForUpdate, updateReady, applyUpdate } from '../offline.js';
 
-export const APP_VERSION = '1.1.1';
+export const APP_VERSION = '1.2.0';
 
 addStrings({
   fr: {

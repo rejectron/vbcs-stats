@@ -1,12 +1,13 @@
 /* VBCS Stats — match statistics screen (#/match/:id). */
 import { html, raw, icon, on, openSheet, confirmDialog, chooseDialog, toast, fmtDate } from '../ui.js';
 import { t, addStrings, getLang } from '../i18n.js';
-import { matchScore, playerById } from '../model.js';
+import { matchScore, playerById, reopenMatch } from '../model.js';
 import { matchStats } from '../stats.js';
 import { store } from '../store.js';
 import { exportMatch } from '../io.js';
 import { courtSVG } from '../court.js';
 import { playerTag, usName, oppName } from '../fmt.js';
+import { openMatchScores } from './scores.js';
 import {
   bilanTable,
   pointsBreakdown,
@@ -40,6 +41,11 @@ addStrings({
     'ms.act.more': 'Plus d’actions',
     'ms.menu.edit': 'Modifier les infos du match',
     'ms.menu.edit.hint': 'Adversaire, date, lieu',
+    'ms.menu.scores': 'Corriger les scores des sets…',
+    'ms.menu.scores.hint': 'Et choisir les sets qui comptent dans les statistiques',
+    'ms.menu.finish': 'Terminer le match…',
+    'ms.menu.finish.hint': 'Entrez le score des sets restants',
+    'ms.scores.saved': 'Scores enregistrés',
     'ms.menu.reopen': 'Rouvrir le match',
     'ms.menu.reopen.hint': 'Pour continuer à noter des points',
     'ms.menu.delete': 'Supprimer le match',
@@ -67,6 +73,11 @@ addStrings({
     'ms.act.more': 'More actions',
     'ms.menu.edit': 'Edit match info',
     'ms.menu.edit.hint': 'Opponent, date, place',
+    'ms.menu.scores': 'Correct the set scores…',
+    'ms.menu.scores.hint': 'And choose which sets count in the statistics',
+    'ms.menu.finish': 'Finish the match…',
+    'ms.menu.finish.hint': 'Enter the score of the remaining sets',
+    'ms.scores.saved': 'Scores saved',
     'ms.menu.reopen': 'Reopen the match',
     'ms.menu.reopen.hint': 'To keep logging points',
     'ms.menu.delete': 'Delete the match',
@@ -169,7 +180,7 @@ export function mount(root, ctx) {
     <div class="ms-cols">
       <section class="card"><h3 class="card-title">${t('ms.bilan')}</h3>${bilanTable(ms, { highlightSet: state.set })}</section>
       <div class="ms-stack">
-        <section class="card"><h3 class="card-title">${t('ms.sources')}</h3>${pointsBreakdown(ms.counts, match)}</section>
+        <section class="card"><h3 class="card-title">${t('ms.sources')}</h3>${pointsBreakdown(ms.counts, match, ms.untracked)}</section>
         <section class="card"><h3 class="card-title">${t('ms.runs')}</h3>${runsCard(ms)}</section>
       </div>
     </div>
@@ -184,7 +195,7 @@ export function mount(root, ctx) {
       ? html`<section class="card ms-pcard">
           <div class="ms-card-head"><h3 class="card-title">${t('common.players')}</h3><span class="ms-hint">${t('ms.players.hint')}</span></div>
           ${playerTable(ms, { sort: state.sort })}
-          ${tableHasInPlay(ms) ? html`<p class="ms-hint">${t('ms.players.eff')}</p>` : ''}
+          <p class="ms-hint">${t('ms.players.pm')}${tableHasInPlay(ms) ? ' ' + t('ms.players.eff') : ''}</p>
         </section>`
       : empty();
 
@@ -274,12 +285,23 @@ export function mount(root, ctx) {
 
   const more = async () => {
     const options = [{ value: 'edit', label: t('ms.menu.edit'), hint: t('ms.menu.edit.hint') }];
+    if (match.sets.length) options.push({ value: 'scores', label: t('ms.menu.scores'), hint: t('ms.menu.scores.hint') });
+    if (!match.done) options.push({ value: 'finish', label: t('ms.menu.finish'), hint: t('ms.menu.finish.hint') });
     if (match.done) options.push({ value: 'reopen', label: t('ms.menu.reopen'), hint: t('ms.menu.reopen.hint') });
     options.push({ value: 'delete', label: t('ms.menu.delete'), hint: t('ms.menu.delete.hint'), tone: 'danger' });
     const v = await chooseDialog({ title: `${usName(match)} – ${oppName(match)}`, options });
     if (v === 'edit') editInfo();
-    else if (v === 'reopen') {
-      match.done = false;
+    else if (v === 'scores' || v === 'finish') {
+      openMatchScores(match, {
+        finish: v === 'finish',
+        onDone: async () => {
+          await store.saveMatch(match);
+          toast(t('ms.scores.saved'), { tone: 'good' });
+          render();
+        },
+      });
+    } else if (v === 'reopen') {
+      reopenMatch(match);
       await store.saveMatch(match);
       toast(t('ms.reopened'), { tone: 'good' });
       render();

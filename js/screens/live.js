@@ -1,17 +1,19 @@
 /* VBCS Stats — live match tracking (the heart of the app).
  *
  * One rally = two or three taps:
- *   1. the action (in our panel or the opponent's panel)
- *   2. the player (skipped when the app already knows the server, or for opponent actions)
+ *   1. the player, then 2. what she did. The other order works too: the action first, and the
+ *      app asks who. The server is known from the rotation, so a serve takes one tap.
+ *      For a point of the opponent, the player is the one it was scored on (optional).
  *   3. optionally, where the ball landed: tap the court, or drag from the hitter to the landing point
  * The score, the server and the rotation follow by themselves.
  */
 import { store } from '../store.js';
 import { t, addStrings } from '../i18n.js';
-import { html, on, icon, toast, hideToast, openSheet, confirmDialog } from '../ui.js';
-import { TYPES, replay, currentSet, makeEvent, setWinnerByRules, matchScore, playerById, shortName, benchPlayers, sortPlayers, landingPoint, OUR_POINT_TYPES, OUR_ERROR_TYPES } from '../model.js';
+import { html, on, icon, toast, hideToast, openSheet } from '../ui.js';
+import { TYPES, replay, currentSet, makeEvent, setWinnerByRules, matchScore, playerById, shortName, benchPlayers, sortPlayers, landingPoint, adjustScore, OUR_POINT_TYPES, OUR_ERROR_TYPES, BEATEN_TYPES, MAX_TIMEOUTS } from '../model.js';
 import { courtSVG, attachCourtInput } from '../court.js';
 import { eventText, playerTag, usName, oppName } from '../fmt.js';
+import { openFinishSet, openMatchScores } from './scores.js';
 
 addStrings({
   fr: {
@@ -25,6 +27,18 @@ addStrings({
     'live.who.opp_ace': 'Ace adverse — qui était à la réception ?',
     'live.who.opp_block': 'Bloc adverse — qui attaquait ?',
     'live.who.none': 'sinon « {unknown} »',
+    'live.picked': '{name} — qu’a-t-elle fait ?',
+    'live.picked.none': 'Équipe / ? — quelle action ?',
+    'live.picked.sub': 'Chez l’adversaire : point marqué sur elle',
+    'live.beaten': 'Sur qui ?',
+    'live.beaten.sub': 'facultatif · ou placez le ballon',
+    'live.idle.hint': 'Touchez une joueuse, puis son action',
+    'live.to.full': 'Les {n} temps morts de {name} sont déjà pris',
+    'live.to.full.fix': 'Pris par erreur ? Touchez-le dans la liste du bas.',
+    'live.adj.plus': 'Point manqué pour {name} : ajouter 1',
+    'live.adj.minus': 'Point en trop pour {name} : enlever 1',
+    'live.adj.done': 'Score corrigé {us} – {them} · hors stats',
+    'live.finish': 'Terminer le set',
     'live.where': 'Où le ballon est-il tombé ?',
     'live.where.sub': 'Touchez le terrain · ou glissez du frappeur au point d’impact',
     'live.where.side': 'Dans le camp de {name}',
@@ -66,8 +80,10 @@ addStrings({
     'live.switch.title': 'Set décisif : changement de côté à {n} points',
     'live.switch.do': 'Changer de côté',
     'live.switch.ignore': 'Ignorer',
-    'live.menu.endSet': 'Terminer le set maintenant',
-    'live.menu.endSet.hint': 'Score actuel : {us} – {them}',
+    'live.menu.endSet': 'Terminer le set…',
+    'live.menu.endSet.hint': 'Entrez le score final, même si vous n’avez pas tout suivi',
+    'live.menu.endMatch': 'Terminer le match…',
+    'live.menu.endMatch.hint': 'Entrez le score des sets restants',
     'live.menu.switch': 'Changer de côté',
     'live.menu.switch.hint': 'Inverse le terrain et les deux colonnes',
     'live.menu.rot': 'Corriger la rotation',
@@ -78,8 +94,6 @@ addStrings({
     'live.menu.lineup': 'Modifier la composition de départ',
     'live.menu.quit': 'Quitter le suivi',
     'live.menu.quit.hint': 'Tout est enregistré, vous pourrez reprendre.',
-    'live.endSet.title': 'Terminer le set {n} ?',
-    'live.endSet.text': 'Le score {us} – {them} sera enregistré.',
     'live.edit.player': 'Joueuse',
     'live.edit.action': 'Action',
     'live.edit.place': 'Placer sur le terrain',
@@ -99,6 +113,18 @@ addStrings({
     'live.who.opp_ace': 'Their ace — who was receiving?',
     'live.who.opp_block': 'Their block — who was attacking?',
     'live.who.none': 'or “{unknown}”',
+    'live.picked': '{name} — what did she do?',
+    'live.picked.none': 'Team / ? — which action?',
+    'live.picked.sub': 'On the opponent’s side: point scored on her',
+    'live.beaten': 'On whom?',
+    'live.beaten.sub': 'optional · or place the ball',
+    'live.idle.hint': 'Tap a player, then her action',
+    'live.to.full': '{name} has already taken {n} time-outs',
+    'live.to.full.fix': 'Taken by mistake? Tap it in the list below.',
+    'live.adj.plus': 'Missed point for {name}: add 1',
+    'live.adj.minus': 'One point too many for {name}: take 1 away',
+    'live.adj.done': 'Score corrected {us} – {them} · not in stats',
+    'live.finish': 'Finish the set',
     'live.where': 'Where did the ball land?',
     'live.where.sub': 'Tap the court · or drag from the hitter to the landing spot',
     'live.where.side': 'On {name}’s side',
@@ -140,8 +166,10 @@ addStrings({
     'live.switch.title': 'Deciding set: change ends at {n} points',
     'live.switch.do': 'Change ends',
     'live.switch.ignore': 'Ignore',
-    'live.menu.endSet': 'End the set now',
-    'live.menu.endSet.hint': 'Current score: {us} – {them}',
+    'live.menu.endSet': 'Finish the set…',
+    'live.menu.endSet.hint': 'Enter the final score, even if you did not track everything',
+    'live.menu.endMatch': 'Finish the match…',
+    'live.menu.endMatch.hint': 'Enter the score of the remaining sets',
     'live.menu.switch': 'Change ends',
     'live.menu.switch.hint': 'Flips the court and the two columns',
     'live.menu.rot': 'Fix the rotation',
@@ -152,8 +180,6 @@ addStrings({
     'live.menu.lineup': 'Edit the starting lineup',
     'live.menu.quit': 'Leave tracking',
     'live.menu.quit.hint': 'Everything is saved; you can resume later.',
-    'live.endSet.title': 'End set {n}?',
-    'live.endSet.text': 'The score {us} – {them} will be recorded.',
     'live.edit.player': 'Player',
     'live.edit.action': 'Action',
     'live.edit.place': 'Place on the court',
@@ -167,8 +193,8 @@ addStrings({
 /* Buttons of each panel. 'opp_ace' is the same event as our reception fault. */
 const ALIAS = { opp_ace: 'rec_err' };
 const PANEL = {
-  us: { pts: ['ace', 'kill', 'tip', 'block'], err: ['serve_err', 'rec_err', 'att_err', 'direct_err'], extra: ['x_serve', 'x_attack'] },
-  them: { pts: ['opp_ace', 'opp_kill', 'opp_tip', 'opp_block'], err: ['opp_serve_err', 'opp_att_err', 'opp_direct_err'], extra: ['x_opp_serve', 'x_opp_attack'] },
+  us: { pts: ['ace', 'kill', 'tip', 'block'], err: ['serve_err', 'rec_err', 'att_err', 'direct_err'], extra: ['x_serve', 'x_attack', 'x_tip', 'x_free'] },
+  them: { pts: ['opp_ace', 'opp_kill', 'opp_tip', 'opp_block'], err: ['opp_serve_err', 'opp_att_err', 'opp_direct_err'], extra: ['x_opp_serve', 'x_opp_attack', 'x_opp_tip', 'x_opp_free'] },
 };
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
 
@@ -205,7 +231,9 @@ export function mount(root, ctx) {
 
   let st = replay(set);
   const ui = {
+    picked: null, // player chosen first ('' = team / unknown), waiting for her action
     pending: null, // { key, type } waiting for a player
+    beaten: null, // id of the opponent's action just logged: for a few seconds, a tap on a player charges it to her
     placing: null, // event id waiting for a spot on the court
     adjust: null, // event id just placed: for a few seconds, a new tap moves it
     lastId: null,
@@ -246,6 +274,8 @@ export function mount(root, ctx) {
     st = replay(set);
     el.live.classList.toggle('side-right', st.side === 'right');
     el.live.classList.toggle('picking', !!ui.pending);
+    el.live.classList.toggle('picked', ui.picked !== null);
+    el.live.classList.toggle('asking', !!ui.beaten);
     el.live.classList.toggle('placing', !!ui.placing);
     el.live.classList.toggle('set-over', !!setWinnerByRules(match, set, st));
     renderTop(opts);
@@ -263,11 +293,16 @@ export function mount(root, ctx) {
     const team = (side, pos) => html`
       <div class="sb-team sb-${pos} sb-${side}">
         <span class="sb-name">${names[side]}</span>
-        <button class="sb-to" type="button" data-act="timeout" data-side="${side}">
+        <button class="sb-to ${st.timeouts[side] >= MAX_TIMEOUTS ? 'full' : ''}" type="button" data-act="timeout" data-side="${side}" aria-disabled="${st.timeouts[side] >= MAX_TIMEOUTS}">
           <span>${t('live.to.short')}</span>
-          ${[0, 1].map((i) => html`<i class="${i < st.timeouts[side] ? 'on' : ''}"></i>`)}
-          ${st.timeouts[side] > 2 ? html`<b>${st.timeouts[side]}</b>` : ''}
+          ${Array.from({ length: MAX_TIMEOUTS }, (_, i) => html`<i class="${i < st.timeouts[side] ? 'on' : ''}"></i>`)}
+          ${st.timeouts[side] > MAX_TIMEOUTS ? html`<b>${st.timeouts[side]}</b>` : ''}
         </button>
+      </div>`;
+    // points that were missed (or counted twice): they change the score, not the statistics
+    const adjust = (side) => html`<div class="sb-adj">
+        <button type="button" data-act="adj" data-side="${side}" data-d="1" aria-label="${t('live.adj.plus', { name: names[side] })}">+</button>
+        <button type="button" data-act="adj" data-side="${side}" data-d="-1" ${st[side] ? '' : 'disabled'} aria-label="${t('live.adj.minus', { name: names[side] })}">−</button>
       </div>`;
     const num = (side) => html`
       <span class="sb-num sb-${side} ${bump === side ? 'bump' : ''}">
@@ -276,13 +311,13 @@ export function mount(root, ctx) {
     const done = ms.sets.filter((s) => s.finished);
     el.top.innerHTML = html`
       <button class="icon-btn lv-back" type="button" data-act="quit" aria-label="${t('common.back')}">${icon('back', 26)}</button>
-      <div class="lv-setinfo">
-        <div class="lv-setline"><strong>${t('live.setN', { n: set.n })}</strong><span class="num">${t('common.sets')} ${order.map((s) => ms[s]).join(' – ')}</span></div>
+      <button class="lv-setinfo" type="button" data-act="finish" aria-label="${t('live.finish')}">
+        <div class="lv-setline"><strong>${t('live.setN', { n: set.n })}</strong>${icon('flag', 16)}<span class="num">${t('common.sets')} ${order.map((s) => ms[s]).join(' – ')}</span></div>
         <div class="lv-prev num">${done.map((s) => html`<span class="${s.us > s.them ? 'won' : 'lost'}">${order.map((o) => s[o]).join(':')}</span>`)}</div>
-      </div>
+      </button>
       <div class="sb">
         ${team(order[0], 'l')}
-        <div class="sb-score num">${num(order[0])}<span class="sb-colon">:</span>${num(order[1])}</div>
+        <div class="sb-score num">${adjust(order[0])}${num(order[0])}<span class="sb-colon">:</span>${num(order[1])}${adjust(order[1])}</div>
         ${team(order[1], 'r')}
       </div>
       <div class="lv-tools">
@@ -305,7 +340,7 @@ export function mount(root, ctx) {
     const tone = def.winner === 'us' ? 'good' : def.winner === 'them' ? 'bad' : 'extra';
     const active = ui.pending?.key === key;
     const n = c[type] || 0;
-    return html`<button class="act act-${tone} act-${size} ${active ? 'active' : ''}" type="button" data-act="action" data-key="${key}">
+    return html`<button class="act act-${tone} act-${size} ${active ? 'active' : ''} ${def.player ? '' : 'act-noplayer'}" type="button" data-act="action" data-key="${key}">
       ${glyph(key)}<span class="act-label">${t('short.' + key)}</span>${n ? html`<span class="act-n num">${n}</span>` : ''}
     </button>`;
   }
@@ -358,6 +393,28 @@ export function mount(root, ctx) {
         <button class="btn btn-sm btn-ghost-light" type="button" data-act="cancel-pick">${t('common.cancel')}</button>`;
       return;
     }
+    if (ui.picked !== null) {
+      const p = playerById(match, ui.picked);
+      el.status.className = 'lv-status lv-status-ask lv-status-picked';
+      el.status.innerHTML = html`
+        <span class="lv-status-gl">${icon('check', 22)}</span>
+        <strong>${p ? t('live.picked', { name: playerTag(p) }) : t('live.picked.none')}</strong>
+        ${p ? html`<span class="lv-status-sub">${t('live.picked.sub')}</span>` : ''}
+        <span class="grow"></span>
+        <button class="btn btn-sm btn-ghost-light" type="button" data-act="cancel-pick">${t('common.cancel')}</button>`;
+      return;
+    }
+    const beaten = ui.beaten && set.events.find((e) => e.id === ui.beaten);
+    if (beaten) {
+      el.status.className = 'lv-status lv-status-ask lv-status-beaten';
+      el.status.innerHTML = html`
+        <span class="lv-status-gl">${glyph(beaten.type)}</span>
+        <strong>${t('type.' + beaten.type)} · ${t('live.beaten')}</strong>
+        <span class="lv-status-sub">${t('live.beaten.sub')}</span>
+        <span class="grow"></span>
+        <button class="btn btn-sm btn-ghost-light" type="button" data-act="skip-place">${t('common.skip')}</button>`;
+      return;
+    }
     if (ui.placing) {
       const land = TYPES[placingEvent()?.type]?.land;
       el.status.className = 'lv-status lv-status-ask lv-status-place';
@@ -382,6 +439,7 @@ export function mount(root, ctx) {
     el.status.innerHTML = html`
       <span class="lv-status-ball lv-status-${st.serving}">${icon('ball', 20)}</span>
       <span>${t('live.serve')} : <strong>${server}</strong></span>
+      <span class="lv-status-hint">${t('live.idle.hint')}</span>
       <span class="grow"></span>
       <span class="lv-status-score num">${t('live.setN', { n: set.n })} · ${st.us} – ${st.them}</span>`;
   }
@@ -392,7 +450,7 @@ export function mount(root, ctx) {
       if (!ev.playerId) continue;
       const x = tally.get(ev.playerId) || { plus: 0, minus: 0 };
       if (OUR_POINT_TYPES.includes(ev.type)) x.plus++;
-      else if (OUR_ERROR_TYPES.includes(ev.type) || ev.type === 'opp_block') x.minus++;
+      else if (OUR_ERROR_TYPES.includes(ev.type) || BEATEN_TYPES.includes(ev.type)) x.minus++;
       tally.set(ev.playerId, x);
     }
     return tally;
@@ -404,7 +462,7 @@ export function mount(root, ctx) {
     const x = tally.get(p.id);
     const link = st.links.get(p.id); // an open substitution: who she came in for / who replaced her
     const other = link ? playerById(match, link.with) : null;
-    return html`<button class="pl ${cls} ${serving ? 'pl-serving' : ''} ${link ? 'pl-linked' : ''}" type="button" data-act="player" data-player="${p.id}">
+    return html`<button class="pl ${cls} ${serving ? 'pl-serving' : ''} ${link ? 'pl-linked' : ''} ${ui.picked === p.id ? 'pl-picked' : ''}" type="button" data-act="player" data-player="${p.id}" aria-pressed="${ui.picked === p.id}">
       ${other ? html`<span class="pl-link num" title="${t(link.state === 'in' ? 'live.sub.for' : 'live.sub.by', { name: playerTag(other) })}">${icon('swap', 12)}${other.number !== '' ? other.number : shortName(other)}</span>` : ''}
       ${slot != null ? html`<span class="pl-slot">${ROMAN[slot]}</span>` : ''}
       ${serving ? html`<span class="pl-ball">${icon('ball', 18)}</span>` : ''}
@@ -417,7 +475,7 @@ export function mount(root, ctx) {
   function renderPlayers() {
     const tally = playerTally();
     const P = (pid) => playerById(match, pid);
-    const unknown = html`<button class="pl pl-small pl-unknown" type="button" data-act="player" data-player="">${t('common.unknown')}</button>`;
+    const unknown = html`<button class="pl pl-small pl-unknown ${ui.picked === '' ? 'pl-picked' : ''}" type="button" data-act="player" data-player="">${t('common.unknown')}</button>`;
     if (st.lineup) {
       const L = st.lineup;
       const bench = benchPlayers(match, set, st);
@@ -497,28 +555,101 @@ export function mount(root, ctx) {
   function startAction(key) {
     const type = ALIAS[key] || key;
     const def = TYPES[type];
+    const picked = ui.picked;
+    ui.picked = null;
     ui.placing = null;
+    stopBeaten();
     stopAdjust();
     if (ui.pending?.key === key) {
       ui.pending = null;
       return update();
     }
     // 25 with two points clear (or 15 in the deciding set): nothing more can be scored
-    if (setWinnerByRules(match, set, st)) {
-      ui.pending = null;
-      update();
-      // the banner already says what to do: make it move instead of covering it with a message
-      el.foot.classList.remove('nudge');
-      void el.foot.offsetWidth; // restart the animation
-      el.foot.classList.add('nudge');
-      return;
-    }
+    if (setWinnerByRules(match, set, st)) return nudge();
+    // player first: she is known, whatever the action; an opponent's fault has no player
+    if (picked !== null && def.player) return commit(type, { playerId: picked || null });
     if (def.player === 'server' && st.lineup && st.serving === 'us') return commit(type, { playerId: st.lineup[0] });
-    if (def.player) {
+    if (def.player && def.player !== 'opt') {
       ui.pending = { key, type };
       return update();
     }
     commit(type, {});
+  }
+
+  /** The set is won: the banner already says what to do, so make it move. */
+  function nudge() {
+    ui.pending = null;
+    ui.picked = null;
+    ui.ignoreSetEnd = false;
+    update();
+    el.foot.classList.remove('nudge');
+    void el.foot.offsetWidth; // restart the animation
+    el.foot.classList.add('nudge');
+  }
+
+  /** A tap on a player: who did what was asked, or the choice that opens a new action. */
+  function tapPlayer(pid) {
+    if (ui.pending) return commit(ui.pending.type, { playerId: pid || null });
+    const beaten = ui.beaten && set.events.find((e) => e.id === ui.beaten);
+    if (beaten) {
+      stopBeaten();
+      if (pid) beaten.playerId = pid;
+      save();
+      return update();
+    }
+    ui.picked = ui.picked === pid ? null : pid;
+    ui.placing = null;
+    stopAdjust();
+    hideToast();
+    update();
+  }
+
+  /* An opponent's action is logged at once, so nothing slows the coach down; naming our
+   * player is offered for a few seconds. After that a tap on a player starts a new action. */
+  let beatenTimer = null;
+  function askBeaten(evId) {
+    clearTimeout(beatenTimer);
+    ui.beaten = evId;
+    beatenTimer = setTimeout(() => {
+      ui.beaten = null;
+      el.live.classList.remove('asking');
+      renderStatus(); // only the question goes away: a drag on the court may be under way
+    }, 7000);
+  }
+  function stopBeaten() {
+    clearTimeout(beatenTimer);
+    ui.beaten = null;
+  }
+
+  function changeScore(side, d) {
+    if (d > 0 && setWinnerByRules(match, set, st)) return nudge();
+    if (!adjustScore(set, side, d)) return;
+    clearModes();
+    ui.lastId = null;
+    ui.ignoreSetEnd = false;
+    save();
+    update({ bump: side });
+    toast(t('live.adj.done', { us: st.us, them: st.them }));
+  }
+
+  function takeTimeout(side) {
+    if (st.timeouts[side] >= MAX_TIMEOUTS) {
+      const b = el.top.querySelector(`.sb-to[data-side="${side}"]`);
+      b?.classList.remove('refuse');
+      void b?.offsetWidth;
+      b?.classList.add('refuse');
+      return toast(`${t('live.to.full', { n: MAX_TIMEOUTS, name: names[side] })}. ${t('live.to.full.fix')}`, { tone: 'bad', ms: 4500 });
+    }
+    addMeta('timeout', { side }, t('live.to.done', { name: names[side] }));
+  }
+
+  /** Nothing half-entered survives an action that is not part of a rally. */
+  function clearModes() {
+    ui.picked = null;
+    ui.pending = null;
+    ui.placing = null;
+    stopBeaten();
+    stopAdjust();
   }
 
   function commit(type, fields) {
@@ -529,6 +660,7 @@ export function mount(root, ctx) {
     ui.lastId = ev.id;
     ui.placing = TYPES[type].loc ? ev.id : null;
     ui.ignoreSetEnd = false;
+    if (TYPES[type].player === 'opt' && TYPES[type].winner && !('playerId' in fields)) askBeaten(ev.id);
     hideToast();
     save();
     update({ bump: TYPES[type].winner });
@@ -536,9 +668,7 @@ export function mount(root, ctx) {
 
   function addMeta(type, fields, message) {
     set.events.push(makeEvent(type, fields));
-    stopAdjust();
-    ui.pending = null;
-    ui.placing = null;
+    clearModes();
     save();
     update();
     if (message) toast(message, { action: t('live.undo'), onAction: undo });
@@ -547,9 +677,7 @@ export function mount(root, ctx) {
   function undo() {
     const ev = set.events.pop();
     if (!ev) return toast(t('live.nothingToUndo'));
-    stopAdjust();
-    ui.pending = null;
-    ui.placing = null;
+    clearModes();
     ui.lastId = null;
     ui.ignoreSetEnd = false;
     save();
@@ -585,6 +713,7 @@ export function mount(root, ctx) {
       // wrong side of the net for this ball: keep waiting for a valid spot
       return toast(t('live.where.wrong', { name: names[TYPES[ev.type].land] }), { tone: 'bad' });
     }
+    stopBeaten();
     ev.to = spot;
     if (from) ev.from = from;
     else delete ev.from;
@@ -609,6 +738,26 @@ export function mount(root, ctx) {
   }
 
   /* ───────────── sheets ───────────── */
+
+  /** The set cannot be followed to the end: its score is typed in. */
+  function finishSet() {
+    clearModes();
+    update();
+    openFinishSet(match, set, { onDone: confirmSet, onMatch: finishMatch });
+  }
+
+  function finishMatch() {
+    clearModes();
+    update();
+    openMatchScores(match, {
+      finish: true,
+      onDone: () => {
+        save();
+        toast(t('live.matchOver'), { tone: 'good' });
+        ctx.navigate(`/match/${id}`, { replace: true });
+      },
+    });
+  }
 
   function openSub() {
     if (!st.lineup) return toast(t('live.sub.needLineup'));
@@ -685,7 +834,8 @@ export function mount(root, ctx) {
       title: t('live.setN', { n: set.n }),
       content: html`
         <div class="choice-list">
-          <button class="choice" type="button" data-m="endset"><strong>${t('live.menu.endSet')}</strong><span>${t('live.menu.endSet.hint', { us: st.us, them: st.them })}</span></button>
+          <button class="choice" type="button" data-m="endset"><strong>${t('live.menu.endSet')}</strong><span>${t('live.menu.endSet.hint')}</span></button>
+          <button class="choice" type="button" data-m="endmatch"><strong>${t('live.menu.endMatch')}</strong><span>${t('live.menu.endMatch.hint')}</span></button>
           <button class="choice" type="button" data-m="switch"><strong>${t('live.menu.switch')}</strong><span>${t('live.menu.switch.hint')}</span></button>
           <div class="choice choice-static"><strong>${t('live.menu.serve')}</strong><span>${t('live.menu.serve.hint')}</span>
             <div class="seg"><button type="button" class="${st.serving === 'us' ? 'active' : ''}" data-m="serve-us">${names.us}</button><button type="button" class="${st.serving === 'them' ? 'active' : ''}" data-m="serve-them">${names.them}</button></div>
@@ -699,15 +849,14 @@ export function mount(root, ctx) {
           <button class="choice" type="button" data-m="quit"><strong>${t('live.menu.quit')}</strong><span>${t('live.menu.quit.hint')}</span></button>
         </div>`,
     });
-    sheet.body.addEventListener('click', async (e) => {
+    sheet.body.addEventListener('click', (e) => {
       const b = e.target.closest('[data-m]');
       if (!b) return;
       const m = b.dataset.m;
       sheet.close();
-      if (m === 'endset') {
-        const ok = await confirmDialog({ title: t('live.endSet.title', { n: set.n }), text: t('live.endSet.text', { us: st.us, them: st.them }), ok: t('live.setOver.confirm'), cancel: t('common.cancel') });
-        if (ok) confirmSet();
-      } else if (m === 'switch') addMeta('sideswitch', {}, t('meta.sideswitch'));
+      if (m === 'endset') finishSet();
+      else if (m === 'endmatch') finishMatch();
+      else if (m === 'switch') addMeta('sideswitch', {}, t('meta.sideswitch'));
       else if (m === 'serve-us' || m === 'serve-them') {
         const side = m === 'serve-us' ? 'us' : 'them';
         if (side !== st.serving) addMeta('servefix', { side }, t('meta.servefix'));
@@ -801,8 +950,7 @@ export function mount(root, ctx) {
         changed();
         sheet.close();
       } else if (a === 'place') {
-        stopAdjust();
-        ui.pending = null;
+        clearModes();
         ui.placing = ev.id;
         sheet.close();
         update();
@@ -817,19 +965,19 @@ export function mount(root, ctx) {
       case 'action':
         return startAction(b.dataset.key);
       case 'player':
-        if (ui.pending) commit(ui.pending.type, { playerId: b.dataset.player || null });
-        return;
+        return tapPlayer(b.dataset.player);
       case 'cancel-pick':
-        ui.pending = null;
-        return update();
       case 'skip-place':
-        ui.placing = null;
-        stopAdjust();
+        clearModes();
         return update();
       case 'undo':
         return undo();
       case 'timeout':
-        return addMeta('timeout', { side: b.dataset.side }, t('live.to.done', { name: names[b.dataset.side] }));
+        return takeTimeout(b.dataset.side);
+      case 'adj':
+        return changeScore(b.dataset.side, Number(b.dataset.d));
+      case 'finish':
+        return finishSet();
       case 'sub':
         return openSub();
       case 'notes':
@@ -880,6 +1028,7 @@ export function mount(root, ctx) {
     offClick();
     offCourt();
     stopAdjust();
+    stopBeaten();
     document.removeEventListener('visibilitychange', keepAwake);
     try {
       wakeLock?.release();
