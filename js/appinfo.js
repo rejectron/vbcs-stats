@@ -5,7 +5,7 @@
 export const APP_NAME = 'Bloc-Notes';
 
 /** Shown in Réglages, so the coaches can tell which version a tablet runs. */
-export const APP_VERSION = '1.4.0';
+export const APP_VERSION = '1.5.0';
 
 export const APP_AUTHOR = 'Davide Calvaresi';
 export const APP_YEAR = 2026;

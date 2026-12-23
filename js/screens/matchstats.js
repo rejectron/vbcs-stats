@@ -5,6 +5,7 @@ import { matchScore, playerById, reopenMatch, matchPlayers } from '../model.js';
 import { openRoster } from './roster.js';
 import { matchStats } from '../stats.js';
 import { store } from '../store.js';
+import { seasonOf, seasonOfDate, setSeason, seasonLabel } from '../seasons.js';
 import { exportMatch } from '../io.js';
 import { courtSVG } from '../court.js';
 import { playerTag, usName, oppName } from '../fmt.js';
@@ -41,7 +42,9 @@ addStrings({
     'ms.act.export': 'Exporter',
     'ms.act.more': 'Plus d’actions',
     'ms.menu.edit': 'Modifier les infos du match',
-    'ms.menu.edit.hint': 'Adversaire, date, lieu',
+    'ms.menu.edit.hint': 'Adversaire, date, lieu, saison',
+    'ms.edit.season': 'Saison',
+    'ms.edit.season.auto': '{s} (d’après la date)',
     'ms.menu.roster': 'Joueuses du match…',
     'ms.menu.roster.hint': '{n} joueuse présente|{n} joueuses présentes',
     'ms.menu.scores': 'Corriger les scores des sets…',
@@ -75,7 +78,9 @@ addStrings({
     'ms.act.export': 'Export',
     'ms.act.more': 'More actions',
     'ms.menu.edit': 'Edit match info',
-    'ms.menu.edit.hint': 'Opponent, date, place',
+    'ms.menu.edit.hint': 'Opponent, date, place, season',
+    'ms.edit.season': 'Season',
+    'ms.edit.season.auto': '{s} (from the date)',
     'ms.menu.roster': 'Players for this match…',
     'ms.menu.roster.hint': '{n} player present|{n} players present',
     'ms.menu.scores': 'Correct the set scores…',
@@ -270,16 +275,30 @@ export function mount(root, ctx) {
       title: t('ms.edit.title'),
       content: html`<form class="ms-form">
         <label class="field"><span>${t('ms.edit.opponent')}</span><input class="input" name="opponent" value="${match.opponent}" autocomplete="off"></label>
-        <label class="field"><span>${t('ms.edit.date')}</span><input class="input" type="date" name="date" value="${match.date}"></label>
+        <div class="form-2">
+          <label class="field"><span>${t('ms.edit.date')}</span><input class="input" type="date" name="date" value="${match.date}"></label>
+          <label class="field"><span>${t('ms.edit.season')}</span><select class="select" name="season"></select></label>
+        </div>
         <label class="field"><span>${t('ms.edit.place')}</span><input class="input" name="place" value="${match.place}" autocomplete="off"></label>
         <div class="sheet-actions"><button type="button" class="btn btn-ghost" data-close>${t('common.cancel')}</button><button type="submit" class="btn btn-primary">${t('common.save')}</button></div>
       </form>`,
     });
-    sheet.body.querySelector('form').addEventListener('submit', async (e) => {
+    // the season follows the date; the coach can still file a match under a neighbouring season
+    const form = sheet.body.querySelector('form');
+    const seasonOptions = (chosen) => {
+      const auto = seasonOfDate(form.elements.date.value) ?? seasonOf(match);
+      const years = [...new Set([auto + 1, auto - 1, ...(chosen == null ? [] : [chosen])])].filter((y) => y !== auto).sort((a, b) => b - a);
+      form.elements.season.innerHTML = html`<option value="">${t('ms.edit.season.auto', { s: seasonLabel(auto) })}</option>
+        ${years.map((y) => html`<option value="${y}" ${y === chosen ? 'selected' : ''}>${seasonLabel(y)}</option>`)}`;
+    };
+    seasonOptions(match.season ?? null);
+    form.elements.date.addEventListener('change', () => seasonOptions(form.elements.season.value ? Number(form.elements.season.value) : null));
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const f = new FormData(e.target);
       match.opponent = String(f.get('opponent') || '').trim();
       match.date = String(f.get('date') || '') || match.date;
+      setSeason(match, f.get('season') ? Number(f.get('season')) : null);
       match.place = String(f.get('place') || '').trim();
       await store.saveMatch(match);
       sheet.close();

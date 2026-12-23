@@ -6,6 +6,7 @@ import { exportMatch, exportMatches, exportTeam, exportBackup } from '../io.js';
 import { importWithPreview } from '../importer.js';
 import { usName, oppName, setsText } from '../fmt.js';
 import { matchScore } from '../model.js';
+import { inSeason, seasonsOf, seasonLabel, groupBySeason } from '../seasons.js';
 import { isStandalone, isIOS } from '../offline.js';
 import { folderSupported, folderStatus, folderLastWrite, chooseFolder, unlockFolder, forgetFolder, onFolderChange, BACKUP_FILE } from '../folder.js';
 
@@ -42,6 +43,8 @@ addStrings({
     'data.ios.note': 'Safari peut aussi effacer les données d’un site resté sept jours sans visite ; l’app installée n’a pas cette limite.',
     'data.installed': '<b>App installée.</b> Vos données restent sur cette tablette tant que l’icône n’est pas supprimée de l’écran d’accueil. Faites une sauvegarde complète de temps en temps.',
     'data.matches': 'Matchs',
+    'data.season': 'Saison {s}',
+    'data.allSeasons': 'Toutes les saisons',
     'data.allTeams': 'Toutes les équipes',
     'data.selAll': 'Tout sélectionner',
     'data.selNone': 'Tout désélectionner',
@@ -97,6 +100,8 @@ addStrings({
     'data.ios.note': 'Safari may also erase the data of a site not visited for seven days; the installed app has no such limit.',
     'data.installed': '<b>Installed app.</b> Your data stays on this tablet as long as the icon is not removed from the Home Screen. Make a full backup from time to time.',
     'data.matches': 'Matches',
+    'data.season': 'Season {s}',
+    'data.allSeasons': 'All seasons',
     'data.allTeams': 'All teams',
     'data.selAll': 'Select all',
     'data.selNone': 'Deselect all',
@@ -128,6 +133,7 @@ const BRAVE_FLAG = 'brave://flags/#file-system-access-api';
 export function mount(root, ctx) {
   const selected = new Set();
   let teamFilter = '';
+  let yearFilter = null; // start year of a season, null = all
   // null until the stored folder has been looked up
   let folder = folderSupported() ? null : { state: 'unsupported', name: '' };
   let folderAt = 0;
@@ -143,7 +149,13 @@ export function mount(root, ctx) {
     render();
   }
 
-  const visible = () => store.sortedMatches().filter((m) => !teamFilter || m.teamId === teamFilter);
+  const visible = () => inSeason(store.sortedMatches(), yearFilter).filter((m) => !teamFilter || m.teamId === teamFilter);
+
+  /** The rows, under a heading per season when the list covers several. */
+  function matchRows(list) {
+    const groups = groupBySeason(list);
+    return groups.map((g) => html`${groups.length > 1 ? html`<h3 class="dt-season">${t('data.season', { s: seasonLabel(g.season) })}<span>${tn('n.matches', g.matches.length)}</span></h3>` : ''}${g.matches.map(matchRow)}`);
+  }
 
   function backupBadge() {
     // the copy kept in the folder is a full backup too
@@ -203,6 +215,8 @@ export function mount(root, ctx) {
   function render() {
     for (const id of [...selected]) if (!store.getMatch(id)) selected.delete(id);
     if (teamFilter && !store.getTeam(teamFilter)) teamFilter = '';
+    const years = seasonsOf(store.matches);
+    if (yearFilter != null && !years.includes(yearFilter)) yearFilter = null;
     const list = visible();
     for (const id of [...selected]) if (!list.some((m) => m.id === id)) selected.delete(id);
     const n = selected.size;
@@ -243,12 +257,18 @@ export function mount(root, ctx) {
                   ${store.teams.map((tm) => html`<option value="${tm.id}" ${tm.id === teamFilter ? 'selected' : ''}>${tm.name || '—'}</option>`)}
                 </select>`
               : ''}
+            ${years.length > 1
+              ? html`<select class="select dt-filter" data-f="year" aria-label="${t('data.allSeasons')}">
+                  <option value="">${t('data.allSeasons')}</option>
+                  ${years.map((y) => html`<option value="${y}" ${y === yearFilter ? 'selected' : ''}>${t('data.season', { s: seasonLabel(y) })}</option>`)}
+                </select>`
+              : ''}
             <button class="btn btn-sm btn-soft" type="button" data-act="toggle-all" ${list.length ? '' : 'disabled'}>${t(allOn ? 'data.selNone' : 'data.selAll')}</button>
             <span class="grow"></span>
             <button class="btn btn-sm btn-primary" type="button" data-act="export-sel" ${n ? '' : 'disabled'}>${icon('share', 18)}${t('data.exportSel', { n })}</button>
             <button class="btn btn-sm btn-danger-soft" type="button" data-act="delete-sel" ${n ? '' : 'disabled'}>${icon('trash', 18)}${t('data.deleteSel', { n })}</button>
           </div>
-          ${list.length ? html`<div class="dt-list">${list.map(matchRow)}</div>` : html`<p class="empty dt-empty">${t('data.none')}</p>`}
+          ${list.length ? html`<div class="dt-list">${matchRows(list)}</div>` : html`<p class="empty dt-empty">${t('data.none')}</p>`}
         </section>
 
         <section class="card">
@@ -346,11 +366,12 @@ export function mount(root, ctx) {
       }
     }
   });
-  const offChange = on(root, 'change', 'input[data-sel], select[data-f="team"]', (e, el) => {
+  const offChange = on(root, 'change', 'input[data-sel], select[data-f]', (e, el) => {
     if (el.dataset.sel) {
       if (el.checked) selected.add(el.dataset.sel);
       else selected.delete(el.dataset.sel);
-    } else teamFilter = el.value;
+    } else if (el.dataset.f === 'year') yearFilter = el.value ? Number(el.value) : null;
+    else teamFilter = el.value;
     render();
   });
   const offStore = store.onChange(() => render());

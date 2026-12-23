@@ -5,11 +5,25 @@ import { t, tn, addStrings, getLang } from '../i18n.js';
 import { OUR_ERROR_TYPES } from '../model.js';
 import { seasonStats, highlights } from '../stats.js';
 import { playerTag } from '../fmt.js';
+import { inSeason, seasonsOf, seasonLabel, groupBySeason } from '../seasons.js';
 import { store } from '../store.js';
 
 addStrings({
   fr: {
     'ss.title': 'Saison',
+    'ss.titleOf': 'Saison {s}',
+    'ss.all': 'Toutes les saisons',
+    'ss.pick': 'Choisir la saison',
+    'ss.bySeason': 'Saison par saison',
+    'ss.col.season': 'Saison',
+    'ss.col.wl': 'Matchs G–P',
+    'ss.col.setsWl': 'Sets G–P',
+    'ss.col.earnedSet': 'Gagnés / set',
+    'ss.col.faultsSet': 'Fautes / set',
+    'ss.col.recSet': 'Aces reçus / set',
+    'ss.col.offeredSet': 'Offerts / set',
+    'ss.col.balanceSet': 'Bilan / set',
+    'ss.row.total': 'Total',
     'ss.sub': '{team} · {n} matchs',
     'ss.sub1': '{team} · 1 match',
     'ss.emptyTitle': 'Pas encore de statistiques',
@@ -87,6 +101,19 @@ addStrings({
   },
   en: {
     'ss.title': 'Season',
+    'ss.titleOf': 'Season {s}',
+    'ss.all': 'All seasons',
+    'ss.pick': 'Choose the season',
+    'ss.bySeason': 'Season by season',
+    'ss.col.season': 'Season',
+    'ss.col.wl': 'Matches W–L',
+    'ss.col.setsWl': 'Sets W–L',
+    'ss.col.earnedSet': 'Earned / set',
+    'ss.col.faultsSet': 'Faults / set',
+    'ss.col.recSet': 'Aces taken / set',
+    'ss.col.offeredSet': 'Offered / set',
+    'ss.col.balanceSet': 'Balance / set',
+    'ss.row.total': 'Total',
     'ss.sub': '{team} · {n} matches',
     'ss.sub1': '{team} · 1 match',
     'ss.emptyTitle': 'No statistics yet',
@@ -183,7 +210,9 @@ const fmtInt = (v) => (isNum(v) ? String(Math.round(v)) : '–');
 const signed1 = (v) => (!isNum(v) ? '–' : Math.abs(v) < 0.05 ? '0' : (v > 0 ? '+' : '−') + fmt1(Math.abs(v)).replace(/^-/, ''));
 const cls = (v) => (v > 0 ? 'pos' : v < 0 ? 'neg' : '');
 const zeroSpan = (s, v) => (v === 0 ? html`<span class="zero">${s}</span>` : s);
-const shortDate = (iso) => fmtDate(iso, getLang(), { day: 'numeric', month: 'short' }) || t('ss.noDate');
+/** Day and month; with the year too once the figures cover several seasons. */
+const shortDate = (iso, withYear = false) => fmtDate(iso, getLang(), withYear ? { day: 'numeric', month: 'short', year: '2-digit' } : { day: 'numeric', month: 'short' }) || t('ss.noDate');
+const manySeasons = (season) => new Set(season.matches.map((m) => m.season)).size > 1;
 const clip = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 const oppLabel = (m) => m.opponent || t('ss.noOpp');
 
@@ -203,13 +232,26 @@ export function pickTeamId(teams, matches, preferred) {
   return [...teams].sort((a, b) => count(b.id) - count(a.id))[0].id;
 }
 
+/** Season to show: the one asked for if the team has it (null = all of them), else its latest one. */
+export function pickSeason(years, wanted) {
+  if (wanted === null && years.length > 1) return null;
+  return years.includes(wanted) ? wanted : years[0] ?? undefined;
+}
+
 /* ───────────── pure render functions ───────────── */
 
-export function renderHead(team, season, teams) {
+/** `years`: the seasons this team has matches in, newest first; `year`: the one shown, null = all. */
+export function renderHead(team, season, teams, { years = [], year = years[0] } = {}) {
   const n = season ? season.matches.length : 0;
   const sub = team ? t(n === 1 ? 'ss.sub1' : 'ss.sub', { team: team.name || t('ss.team'), n }) : '';
   return html`
-    <div class="grow"><h1>${t('ss.title')}</h1>${sub ? html`<div class="sub">${sub}</div>` : ''}</div>
+    <div class="grow"><h1>${year === null ? t('ss.all') : year === undefined ? t('ss.title') : t('ss.titleOf', { s: seasonLabel(year) })}</h1>${sub ? html`<div class="sub">${sub}</div>` : ''}</div>
+    ${years.length > 1
+      ? html`<select class="select ss-year" aria-label="${t('ss.pick')}">
+          ${years.map((y) => html`<option value="${y}" ${y === year ? raw('selected') : ''}>${seasonLabel(y)}</option>`)}
+          <option value="all" ${year === null ? raw('selected') : ''}>${t('ss.all')}</option>
+        </select>`
+      : ''}
     ${teams.length > 1
       ? html`<select class="select ss-team" aria-label="${t('ss.team')}">
           ${teams.map((x) => html`<option value="${x.id}" ${x.id === team?.id ? raw('selected') : ''}>${x.name || t('ss.team')}</option>`)}
@@ -265,6 +307,7 @@ export function renderTrendChart(season, mode = 'set') {
   const recs = ms.map((m) => val(m, m.counts.rec_err));
   const earned = ms.map((m) => val(m, m.summary.earned));
   const max = niceMax(Math.max(0, ...stacks.map((s) => s.reduce((a, b) => a + b, 0)), ...recs, ...earned));
+  const wy = manySeasons(season);
   const ch = H - padT - padB;
   const y = (v) => padT + ch - (v / max) * ch;
   const ticks = [0, 1, 2, 3, 4].map((i) => (max * i) / 4);
@@ -287,10 +330,10 @@ export function renderTrendChart(season, mode = 'set') {
     if (recs[i] > 0) {
       segs.push(html`<rect x="${cx(i) + bw * 0.18}" y="${y(recs[i])}" width="${bw * 0.32}" height="${Math.max(y(0) - y(recs[i]), 0.5)}" rx="2" fill="var(--ss-f${fi('rec_err')})"><title>${t('short.rec_err')} : ${perSet ? fmt1(recs[i]) : fmtInt(recs[i])}</title></rect>`);
     }
-    return html`<g class="ss-grp" data-match="${m.id}" role="link" tabindex="0" aria-label="${shortDate(m.date)} ${oppLabel(m)}">
+    return html`<g class="ss-grp" data-match="${m.id}" role="link" tabindex="0" aria-label="${shortDate(m.date, wy)} ${oppLabel(m)}">
       <rect class="ss-hit" x="${padL + sl * i}" y="0" width="${sl}" height="${H}"/>
       ${segs}
-      <text x="${cx(i)}" y="${H - padB + 22}" class="ss-xl ss-xl-d" text-anchor="middle">${shortDate(m.date)}</text>
+      <text x="${cx(i)}" y="${H - padB + 22}" class="ss-xl ss-xl-d" text-anchor="middle">${shortDate(m.date, wy)}</text>
       <text x="${cx(i)}" y="${H - padB + 40}" class="ss-xl" text-anchor="middle">${clip(oppLabel(m), Math.max(8, Math.floor(sl / 8)))}</text>
     </g>`;
   });
@@ -487,6 +530,8 @@ export function renderPlayersCard(season, state) {
 
 export function renderMatchesTable(season) {
   const rows = [...season.matches].reverse(); // newest first
+  const wy = manySeasons(season);
+  const cols = 6 + OURS.length;
   return html`<section class="ss-sec">
     <h2 class="ss-h2">${t('ss.matches')}</h2>
     <div class="card ss-card ss-flush"><div class="table-wrap"><table class="table ss-table ss-mt">
@@ -496,13 +541,13 @@ export function renderMatchesTable(season) {
         ${[...OURS, 'rec_err'].map((k) => html`<th class="n ss-fc" title="${t('type.' + k)}"><i class="ss-sw ss-sw-sq" style="--c:var(--ss-f${fi(k)})"></i>${t('ss.fc.' + k)}</th>`)}
         <th class="n">${t('ss.col.offered')}</th>
       </tr></thead>
-      <tbody>${rows.map((m) => {
+      <tbody>${groupBySeason(rows).map((g) => html`${wy ? html`<tr class="ss-yr"><th colspan="${cols}">${t('ss.titleOf', { s: seasonLabel(g.season) })}</th></tr>` : ''}${g.matches.map((m) => {
         const w = m.setsWon;
         const win = w.us > w.them;
         const lose = w.them > w.us;
         const scores = m.setScores.filter((s) => s.us + s.them > 0);
         return html`<tr class="ss-mrow" data-match="${m.id}" tabindex="0">
-          <td class="num">${shortDate(m.date)}</td>
+          <td class="num">${shortDate(m.date, wy)}</td>
           <td><b>${oppLabel(m)}</b></td>
           <td class="ss-res">${m.done || w.us + w.them > 0
             ? html`<span class="badge ${win ? 'badge-good' : lose ? 'badge-bad' : ''}">${w.us} – ${w.them}</span>`
@@ -512,9 +557,41 @@ export function renderMatchesTable(season) {
           ${[...OURS, 'rec_err'].map((k) => html`<td class="n ss-fc">${zeroSpan(m.counts[k], m.counts[k])}</td>`)}
           <td class="n">${m.summary.gifted}</td>
         </tr>`;
-      })}</tbody>
+      })}`)}</tbody>
     </table></div></div>
   </section>`;
+}
+
+/** One line per season: how the team has moved from one year to the next. A line opens its season. */
+export function renderSeasonsTable(rows, total) {
+  const line = (s, head, attrs = '') => {
+    const per = (v) => div(v, s.setsPlayed);
+    const balance = per(s.summary.earned - s.summary.faults);
+    return html`<tr ${raw(attrs)}><td><b>${head}</b></td>
+      <td class="num"><span class="pos">${s.record.won}</span> – <span class="neg">${s.record.lost}</span></td>
+      <td class="num"><span class="pos">${s.record.setsWon}</span> – <span class="neg">${s.record.setsLost}</span></td>
+      <td class="n">${fmt1(per(s.summary.earned))}</td><td class="n">${fmt1(per(s.summary.faults))}</td>
+      <td class="n">${fmt1(per(s.summary.oppAces))}</td><td class="n">${fmt1(per(s.summary.gifted))}</td>
+      <td class="n"><span class="${cls(balance)}">${signed1(balance)}</span></td></tr>`;
+  };
+  return html`<section class="ss-sec">
+    <h2 class="ss-h2">${t('ss.bySeason')}</h2>
+    <div class="card ss-card ss-flush"><div class="table-wrap"><table class="table ss-table ss-yt">
+      <thead><tr><th>${t('ss.col.season')}</th><th>${t('ss.col.wl')}</th><th>${t('ss.col.setsWl')}</th><th class="n">${t('ss.col.earnedSet')}</th><th class="n">${t('ss.col.faultsSet')}</th><th class="n">${t('ss.col.recSet')}</th><th class="n">${t('ss.col.offeredSet')}</th><th class="n">${t('ss.col.balanceSet')}</th></tr></thead>
+      <tbody>${rows.map(({ season, stats }) => line(stats, seasonLabel(season), `class="ss-yrow" data-year="${Number(season)}" tabindex="0"`))}
+        ${line(total, t('ss.row.total'), 'class="ss-ytotal"')}</tbody>
+    </table></div></div>
+  </section>`;
+}
+
+/** The same for one player. `seasons`: [{ season, p }], newest first. */
+function renderPlayerSeasons(seasons) {
+  return html`<h3 class="ss-h3">${t('ss.bySeason')}</h3>
+    <div class="table-wrap"><table class="table ss-table ss-py">
+      <thead><tr><th>${t('ss.col.season')}</th><th class="n">${t('ss.m.matches')}</th><th class="n">${t('ss.col.sets')}</th><th class="n">${t('ss.col.points')}</th><th class="n">${t('ss.col.faults')}</th><th class="n">${t('ss.col.pm')}</th><th class="n">${t('ss.col.eff')}</th></tr></thead>
+      <tbody>${seasons.map(({ season, p }) => html`<tr><td><b>${seasonLabel(season)}</b></td><td class="n">${p.matches}</td><td class="n">${p.setsPlayed}</td><td class="n">${p.points}</td><td class="n">${p.faults}</td><td class="n"><span class="${cls(p.pm)}">${signed(p.pm)}</span></td><td class="n">${p.att.eff == null ? '–' : pct(p.att.eff)}</td></tr>`)}</tbody>
+    </table></div>
+    <h3 class="ss-h3">${t('ss.playerChart')}</h3>`;
 }
 
 /** Player detail: bigger per-match chart (points up, faults down, +/− line). */
@@ -535,13 +612,14 @@ export function renderPlayerChart(season, p) {
   const y = (v) => y0 - v * unit;
   const cx = (i) => padL + sl * (i + 0.5);
   const bw = Math.min(34, sl * 0.4);
+  const wy = manySeasons(season);
   const ticks = [...new Set([U, U / 2, 0, -D / 2, -D].map((v) => Math.round(v)))];
   const grid = ticks.map(
     (v) => html`<line x1="${padL}" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}" class="${v === 0 ? 'ss-axis' : 'ss-grid'}"/><text x="${padL - 8}" y="${y(v) + 4}" class="ss-tick" text-anchor="end">${v}</text>`
   );
   const bars = ms.map((m, i) => {
     const e = per[i];
-    const label = html`<text x="${cx(i)}" y="${H - padB + 22}" class="ss-xl ss-xl-d" text-anchor="middle">${shortDate(m.date)}</text>
+    const label = html`<text x="${cx(i)}" y="${H - padB + 22}" class="ss-xl ss-xl-d" text-anchor="middle">${shortDate(m.date, wy)}</text>
       <text x="${cx(i)}" y="${H - padB + 40}" class="ss-xl" text-anchor="middle">${clip(oppLabel(m), Math.max(7, Math.floor(sl / 8)))}</text>`;
     if (!e) return html`<g>${label}<text x="${cx(i)}" y="${y0 - 8}" class="ss-xl" text-anchor="middle">–</text></g>`;
     return html`<g>
@@ -568,17 +646,18 @@ addStrings({
   en: { 'ss.fc.serve_err': 'Serve', 'ss.fc.rec_err': 'Rec.', 'ss.fc.att_err': 'Att.', 'ss.fc.direct_err': 'Direct' },
 });
 addStrings({
-  fr: { 'ss.scope.all': 'Toutes ses équipes', 'ss.scope.hint': 'Cette joueuse joue aussi dans une autre équipe.' },
-  en: { 'ss.scope.all': 'All her teams', 'ss.scope.hint': 'This player also plays in another team.' },
+  fr: { 'ss.scope.all': 'Toutes ses équipes', 'ss.scope.ever': 'Toutes ses saisons', 'ss.scope.hint': 'Cette joueuse joue aussi dans une autre équipe.', 'ss.scope.hint.ever': 'Tous ses matchs, toutes équipes et saisons confondues.' },
+  en: { 'ss.scope.all': 'All her teams', 'ss.scope.ever': 'All her seasons', 'ss.scope.hint': 'This player also plays in another team.', 'ss.scope.hint.ever': 'All her matches, every team and every season.' },
 });
 
-export function renderPlayerSheet(season, p, { showTeam = false } = {}) {
+export function renderPlayerSheet(season, p, { showTeam = false, seasons = [] } = {}) {
   const eff = p.att.eff;
   const stat = (label, value, tone = '') => html`<div class="ss-pstat"><div class="ss-pstat-v num ${tone}">${value}</div><div class="ss-pstat-l">${label}</div></div>`;
   const rows = season.matches
     .map((m, i) => ({ m, e: p.perMatch[i] }))
     .filter((x) => x.e)
     .reverse();
+  const wy = manySeasons(season);
   return html`
     <div class="ss-pstats">
       ${stat(t('ss.m.matches'), p.matches)}${stat(t('ss.m.sets'), p.setsPlayed)}
@@ -590,19 +669,21 @@ export function renderPlayerSheet(season, p, { showTeam = false } = {}) {
       ${legend([['var(--good)', t('ss.legendPoints')], ['var(--bad)', t('ss.legendFaults')], ['var(--warn)', t('ss.legendLost')], ['var(--ink)', t('ss.legendPm'), 'ss-sw-dot']])}
       <div class="ss-chart-scroll">${renderPlayerChart(season, p)}</div>
     </div>
+    ${seasons.length > 1 ? renderPlayerSeasons(seasons) : ''}
     <div class="table-wrap"><table class="table ss-table">
       <thead><tr><th>${t('ss.col.date')}</th><th>${t('ss.col.opp')}</th><th class="n">${t('ss.col.sets')}</th><th class="n">${t('ss.col.points')}</th><th class="n">${t('ss.col.faults')}</th><th class="n">${t('ss.fc.rec_err')}</th><th class="n">${t('ss.col.def')}</th><th class="n">${t('ss.col.blocked')}</th><th class="n">${t('ss.col.pm')}</th></tr></thead>
       <tbody>${rows.map(
-        ({ m, e }) => html`<tr class="ss-mrow" data-match="${m.id}" tabindex="0"><td class="num">${shortDate(m.date)}</td><td><b>${oppLabel(m)}</b>${showTeam && m.teamName ? html` <span class="ss-teamtag">${m.teamName}</span>` : ''}</td>
+        ({ m, e }) => html`<tr class="ss-mrow" data-match="${m.id}" tabindex="0"><td class="num">${shortDate(m.date, wy)}</td><td><b>${oppLabel(m)}</b>${showTeam && m.teamName ? html` <span class="ss-teamtag">${m.teamName}</span>` : ''}</td>
           <td class="n">${e.sets}</td><td class="n">${e.points}</td><td class="n">${e.faults}</td><td class="n">${e.reception}</td><td class="n">${e.defence}</td><td class="n">${e.blocked}</td>
           <td class="n"><span class="${cls(e.pm)}">${signed(e.pm)}</span></td></tr>`
       )}</tbody>
     </table></div>`;
 }
 
-/** Whole body of the screen for a given team's season. */
-export function renderBody(season, state) {
+/** Whole body of the screen for a given team's season; `bySeason` adds the comparison (all seasons). */
+export function renderBody(season, state, bySeason = []) {
   return html`${renderKeyFigures(season)}
+    ${bySeason.length > 1 ? renderSeasonsTable(bySeason, season) : ''}
     <div class="ss-trend-host">${renderTrendCard(season, state.trendMode)}</div>
     ${renderHighlights(season)}
     <div class="ss-players-host">${renderPlayersCard(season, state)}</div>
@@ -612,22 +693,29 @@ export function renderBody(season, state) {
 /* ───────────── mount ───────────── */
 
 export function mount(root, ctx) {
-  const state = { teamId: null, trendMode: 'set', mode: 'total', sort: { key: 'number', dir: 'asc' } };
+  // year: undefined = the latest season of the team, null = all its seasons
+  const state = { teamId: null, year: undefined, trendMode: 'set', mode: 'total', sort: { key: 'number', dir: 'asc' } };
   let season = null;
+  let years = [];
+  let bySeason = [];
   const offs = [];
 
   const teams = () => store.teams;
   function compute() {
     state.teamId = pickTeamId(teams(), store.matches, state.teamId || store.settings.lastTeamId);
-    season = state.teamId ? seasonStats(store.matches, state.teamId) : null;
+    const ours = store.matches.filter((m) => m.teamId === state.teamId && m.sets.length);
+    years = seasonsOf(ours);
+    state.year = pickSeason(years, state.year);
+    season = state.teamId ? seasonStats(inSeason(ours, state.year ?? null), state.teamId) : null;
+    bySeason = state.year === null ? groupBySeason(ours).map((g) => ({ season: g.season, stats: seasonStats(g.matches) })) : [];
   }
 
   function paint() {
     compute();
     const team = teams().find((x) => x.id === state.teamId) || null;
     const has = season && season.matches.length > 0;
-    root.innerHTML = html`<header class="page-head">${renderHead(team, season, teams())}</header>
-      <div class="page-body ss-body">${has ? renderBody(season, state) : renderEmpty()}</div>`;
+    root.innerHTML = html`<header class="page-head">${renderHead(team, season, teams(), { years, year: state.year })}</header>
+      <div class="page-body ss-body">${has ? renderBody(season, state, bySeason) : renderEmpty()}</div>`;
   }
   const body = () => root.querySelector('.ss-body');
   const repaintTrend = () => (root.querySelector('.ss-trend-host').innerHTML = renderTrendCard(season, state.trendMode));
@@ -640,6 +728,15 @@ export function mount(root, ctx) {
       state.teamId = el.value;
       store.saveSettings({ lastTeamId: el.value });
       paint();
+    }),
+    on(root, 'change', '.ss-year', (e, el) => {
+      state.year = el.value === 'all' ? null : Number(el.value);
+      paint();
+    }),
+    on(root, 'click', '[data-year]', (e, el) => {
+      state.year = Number(el.dataset.year);
+      paint();
+      root.querySelector('.page-body')?.scrollTo?.(0, 0);
     }),
     on(root, 'click', '[data-seg="trend"] [data-mode]', (e, el) => {
       state.trendMode = el.dataset.mode;
@@ -661,17 +758,25 @@ export function mount(root, ctx) {
     on(root, 'click', '.ss-prow', (e, el) => {
       const p = season.players.find((x) => x.id === el.dataset.player);
       if (!p) return;
-      // A player shared between teams (same id in U18 and U20) can be seen per team or in total.
-      const all = seasonStats(store.matches);
-      const pAll = all.players.find((x) => x.id === p.id);
-      const shared = !!pAll && pAll.matches > p.matches;
+      // The same player (same id) can be in U18 and U20, and come back year after year:
+      // what is on screen first, then all her teams, then all her seasons, when that adds matches.
+      const find = (stats) => ({ stats, p: stats.players.find((x) => x.id === p.id) });
       const teamName = teams().find((x) => x.id === state.teamId)?.name || t('ss.team');
-      const view = (scope) => html`${shared
-        ? html`<div class="ss-scope"><div class="seg" role="group">
-            <button type="button" data-scope="team" class="${scope === 'team' ? 'active' : ''}">${teamName}</button>
-            <button type="button" data-scope="all" class="${scope === 'all' ? 'active' : ''}">${t('ss.scope.all')}</button>
-          </div><span class="ss-scope-hint">${t('ss.scope.hint')}</span></div>`
-        : ''}${scope === 'all' ? renderPlayerSheet(all, pAll, { showTeam: true }) : renderPlayerSheet(season, p)}`;
+      const scopes = [{ key: 'team', label: years.length > 1 && state.year !== null ? `${teamName} ${seasonLabel(state.year)}` : teamName, stats: season, p }];
+      const teamsToo = find(seasonStats(inSeason(store.matches, state.year)));
+      if (teamsToo.p?.matches > p.matches) scopes.push({ key: 'all', label: t('ss.scope.all'), ...teamsToo });
+      const ever = find(seasonStats(store.matches));
+      if (state.year !== null && ever.p?.matches > Math.max(p.matches, teamsToo.p?.matches || 0)) scopes.push({ key: 'ever', label: t('ss.scope.ever'), ...ever });
+      const view = (key) => {
+        const s = scopes.find((x) => x.key === key);
+        const mine = store.matches.filter((m) => key !== 'team' || m.teamId === state.teamId);
+        const perYear = manySeasons(s.stats) ? groupBySeason(mine).map((g) => ({ season: g.season, p: find(seasonStats(g.matches)).p })).filter((x) => x.p) : [];
+        return html`${scopes.length > 1
+          ? html`<div class="ss-scope"><div class="seg" role="group">
+              ${scopes.map((x) => html`<button type="button" data-scope="${x.key}" class="${x.key === key ? 'active' : ''}">${x.label}</button>`)}
+            </div><span class="ss-scope-hint">${key === 'ever' ? t('ss.scope.hint.ever') : scopes.some((x) => x.key === 'all') ? t('ss.scope.hint') : ''}</span></div>`
+          : ''}${renderPlayerSheet(s.stats, s.p, { showTeam: key !== 'team', seasons: perYear })}`;
+      };
       const sheet = openSheet({ title: `${p.number !== '' ? p.number + ' · ' : ''}${p.name || playerTag(p)}`, wide: true, cls: 'ss-sheet', content: view('team') });
       on(sheet.el, 'click', '[data-scope]', (ev, b) => {
         sheet.body.innerHTML = view(b.dataset.scope);
@@ -682,7 +787,7 @@ export function mount(root, ctx) {
       });
     }),
     on(root, 'click', '[data-match]', (e, el) => ctx.navigate('/match/' + el.dataset.match)),
-    on(root, 'keydown', '[data-match], .ss-prow', (e, el) => {
+    on(root, 'keydown', '[data-match], [data-year], .ss-prow', (e, el) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         el.dispatchEvent(new MouseEvent('click', { bubbles: true }));

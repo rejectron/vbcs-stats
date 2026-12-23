@@ -252,3 +252,20 @@
 .dt-st-linked {
   color: var(--us);
 }
+
+.dt-season {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+  padding: 16px 6px 8px;
+  font-family: var(--font-round);
+  font-size: 16px;
+  font-weight: 750;
+}
+.dt-season span {
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-3);
+}

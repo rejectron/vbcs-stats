@@ -1000,3 +1000,50 @@
     display: none;
   }
 }
+
+/* ───────────── matches grouped by season ───────────── */
+.mc-season + .mc-season {
+  margin-top: 14px;
+}
+.mc-season-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+}
+.mc-season-head svg {
+  flex: none;
+  color: var(--ink-3);
+  transition: transform 0.18s ease;
+}
+.mc-season.is-open .mc-season-head svg {
+  transform: rotate(90deg);
+}
+.mc-season-head b {
+  font-family: var(--font-round);
+  font-size: 19px;
+  font-weight: 750;
+}
+.mc-season-head span {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.mc-season:not(.is-open) .mc-season-head {
+  border-radius: 16px;
+  padding: 0 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+.field-note {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-3);
+}

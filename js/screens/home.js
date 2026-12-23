@@ -7,6 +7,7 @@ import { importWithPreview } from '../importer.js';
 import { isIOS, isStandalone } from '../offline.js';
 import { usName, oppName } from '../fmt.js';
 import { demoData } from '../demo.js';
+import { seasonOfDate, seasonsOf, seasonLabel, groupBySeason } from '../seasons.js';
 
 addStrings({
   fr: {
@@ -31,6 +32,8 @@ addStrings({
     'home.safari.ok': 'Compris',
     'home.empty.title': 'Aucun match pour l’instant',
     'home.empty.text': 'Lancez votre premier match, ou importez celui suivi par l’autre coach.',
+    'home.season': 'Saison {s}',
+    'new.season': 'Saison {s}',
     'home.demo.loaded': 'Démo chargée : une équipe et 3 matchs',
     'new.title': 'Nouveau match',
     'new.team': 'Notre équipe',
@@ -66,6 +69,8 @@ addStrings({
     'home.safari.ok': 'Got it',
     'home.empty.title': 'No match yet',
     'home.empty.text': 'Start your first match, or import the one tracked by the other coach.',
+    'home.season': 'Season {s}',
+    'new.season': 'Season {s}',
     'home.demo.loaded': 'Demo loaded: one team and 3 matches',
     'new.title': 'New match',
     'new.team': 'Our team',
@@ -136,7 +141,7 @@ function openNewMatch(ctx) {
           : ''}
         <label class="field"><span>${t('new.opponent')}</span><input class="input" name="opponent" placeholder="${t('new.opponent.ph')}" autocapitalize="words" enterkeyhint="next"></label>
         <div class="form-2">
-          <label class="field"><span>${t('new.date')}</span><input class="input" type="date" name="date" value="${todayISO()}"></label>
+          <label class="field"><span>${t('new.date')}</span><input class="input" type="date" name="date" value="${todayISO()}"><small class="field-note" data-season></small></label>
           <label class="field"><span>${t('new.place')}</span><input class="input" name="place" placeholder="${t('new.place.ph')}" autocapitalize="words"></label>
         </div>
         <div class="field"><span>${t('new.format')}</span>
@@ -146,6 +151,12 @@ function openNewMatch(ctx) {
       </form>`,
   });
   const form = sheet.body.querySelector('form');
+  const showSeason = () => {
+    const y = seasonOfDate(form.elements.date.value || todayISO());
+    form.querySelector('[data-season]').textContent = y == null ? '' : t('new.season', { s: seasonLabel(y) });
+  };
+  form.elements.date.addEventListener('input', showSeason);
+  showSeason();
   form.addEventListener('click', (e) => {
     const b = e.target.closest('[data-v]');
     if (!b) return;
@@ -168,6 +179,25 @@ function openNewMatch(ctx) {
     ctx.navigate(`/match/${match.id}/lineup`);
   });
   setTimeout(() => form.querySelector('[name=opponent]')?.focus(), 250);
+}
+
+/* Seasons folded or unfolded by hand; kept while the app is open. */
+const folded = new Map();
+
+/** The latest season is unfolded, and any other one with a match still being tracked. */
+const isOpen = (group, newest) => folded.get(group.season) ?? (group.season === newest || group.matches.some((m) => !m.done));
+
+function matchList(matches) {
+  const groups = groupBySeason(matches);
+  if (groups.length < 2) return html`<div class="grid mc-grid">${matches.map(matchCard)}</div>`;
+  return groups.map((g) => {
+    const open = isOpen(g, groups[0].season);
+    return html`<section class="mc-season ${open ? 'is-open' : ''}">
+      <button class="mc-season-head" type="button" data-act="season" data-y="${g.season}" aria-expanded="${open ? 'true' : 'false'}">
+        ${icon('forward', 20)}<b>${t('home.season', { s: seasonLabel(g.season) })}</b><span>${tn('n.matches', g.matches.length)}</span></button>
+      ${open ? html`<div class="grid mc-grid">${g.matches.map(matchCard)}</div>` : ''}
+    </section>`;
+  });
 }
 
 export function mount(root, ctx) {
@@ -194,7 +224,7 @@ export function mount(root, ctx) {
         <button class="btn btn-primary btn-lg" type="button" data-act="new">${icon('plus', 22)}${t('home.new')}</button>
       </div>`;
     } else {
-      body = html`<div class="grid mc-grid">${matches.map(matchCard)}</div>`;
+      body = matchList(matches);
     }
     const note = isIOS() && !isStandalone() && !store.settings.hideBrowserNote
       ? html`<div class="dt-browser-note"><p>${raw(t('home.safari'))}</p>
@@ -202,7 +232,7 @@ export function mount(root, ctx) {
       : '';
     root.innerHTML = html`
       <header class="page-head">
-        <div class="grow"><h1>${t('home.title')}</h1>${matches.length ? html`<p class="sub">${tn('home.sub', matches.length)}</p>` : ''}</div>
+        <div class="grow"><h1>${t('home.title')}</h1>${matches.length ? html`<p class="sub">${tn('home.sub', matches.length)}${seasonsOf(matches).length === 1 ? ` · ${t('home.season', { s: seasonLabel(seasonsOf(matches)[0]) })}` : ''}</p>` : ''}</div>
         <button class="btn btn-white" type="button" data-act="import">${icon('import', 20)}${t('home.import')}</button>
         <button class="btn btn-primary" type="button" data-act="new">${icon('plus', 20)}${t('home.new')}</button>
       </header>
@@ -218,6 +248,11 @@ export function mount(root, ctx) {
       const res = await importWithPreview();
       if (res?.kind === 'match') ctx.navigate(`/match/${res.matchId}`);
       else render();
+    } else if (a === 'season') {
+      const y = Number(b.dataset.y);
+      folded.set(y, b.getAttribute('aria-expanded') !== 'true');
+      render();
+      root.querySelector(`[data-y="${y}"]`)?.focus({ preventScroll: true });
     } else if (a === 'hide-note') {
       await store.saveSettings({ hideBrowserNote: true });
       render();

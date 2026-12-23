@@ -22,6 +22,7 @@ import {
   sortPlayers,
   setterPosition,
 } from './model.js';
+import { seasonOf } from './seasons.js';
 
 export const zeroCounts = () => Object.fromEntries(Object.keys(TYPES).map((k) => [k, 0]));
 const sum = (counts, keys) => keys.reduce((n, k) => n + (counts[k] || 0), 0);
@@ -330,6 +331,7 @@ export function seasonStats(matches, teamId = null) {
       teamId: m.teamId,
       teamName: m.team?.name || '',
       date: m.date,
+      season: seasonOf(m),
       opponent: m.opponent,
       place: m.place,
       done: !!m.done,
