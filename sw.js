@@ -9,7 +9,7 @@
  * file of the app; tests/sw.test.mjs fails if they are out of date. A new BUILD is
  * what makes tablets download the new version.
  */
-const BUILD = 'af635bb2ea';
+const BUILD = '8093777565';
 const FILES = [
   'css/base.css',
   'css/data.css',
@@ -27,6 +27,7 @@ const FILES = [
   'icons/icon-maskable-512.png',
   'img/guide/en-court.webp',
   'img/guide/en-data.webp',
+  'img/guide/en-graphs.webp',
   'img/guide/en-lineup.webp',
   'img/guide/en-live.webp',
   'img/guide/en-roster.webp',
@@ -39,6 +40,7 @@ const FILES = [
   'img/guide/en-team.webp',
   'img/guide/fr-court.webp',
   'img/guide/fr-data.webp',
+  'img/guide/fr-graphs.webp',
   'img/guide/fr-lineup.webp',
   'img/guide/fr-live.webp',
   'img/guide/fr-roster.webp',
@@ -54,6 +56,7 @@ const FILES = [
   'js/appinfo.js',
   'js/court.js',
   'js/demo.js',
+  'js/evolution.js',
   'js/fmt.js',
   'js/folder.js',
   'js/guideshots.js',

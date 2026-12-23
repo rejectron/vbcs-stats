@@ -138,11 +138,19 @@ export const GUIDE = {
       lead: 'Chaque match rejoint tout seul la saison de sa date, du 1er juillet au 30 juin.',
       blocks: [
         { shot: 'season', alt: 'L’écran Saison', pins: [
-          'La saison à regarder, ou « Toutes les saisons » pour le total. Ce menu apparaît dès la deuxième saison.',
+          'La saison à regarder, ou « Toutes les saisons » pour le total. Une nouvelle saison s’y ajoute à son premier match.',
           'Les chiffres de l’équipe, ramenés à un set pour comparer ce qui est comparable.',
           'La comparaison d’une saison à l’autre. Touchez une ligne pour ouvrir la saison.',
         ] },
-        { p: 'Plus bas : le tableau des joueuses. Touchez un titre de colonne pour trier, et une joueuse pour voir sa progression match par match, dans toutes ses équipes et toutes ses saisons.' },
+        { h: 'L’évolution, match par match' },
+        { shot: 'graphs', alt: 'Les graphiques de la saison', pins: [
+          'Le match choisi. Touchez une colonne pour en choisir un autre.',
+          'Le chiffre de la saison pour chaque type de faute, ici les fautes directes.',
+          'Une colonne par match, avec son nombre. Le match choisi est en couleur vive dans tous les graphiques.',
+          'La ligne pointillée : la moyenne. Une colonne de fautes plus basse que la ligne, c’est mieux que d’habitude.',
+          'Par set, pour comparer des matchs de longueur différente ; ou le total.',
+        ] },
+        { p: 'Plus bas, le tableau des joueuses : touchez un titre de colonne pour trier, et une joueuse pour voir sa progression match par match, dans toutes ses équipes et toutes ses saisons.' },
         { tip: 'Un match de juillet compte encore pour la saison passée ? Ouvrez le match → <b>•••</b> → « Modifier les infos du match » → « Saison ».' },
       ],
     },
@@ -320,11 +328,19 @@ export const GUIDE = {
       lead: 'Each match joins the season of its date by itself, from 1 July to 30 June.',
       blocks: [
         { shot: 'season', alt: 'The Season screen', pins: [
-          'The season to look at, or “All seasons” for the total. This menu appears from the second season on.',
+          'The season to look at, or “All seasons” for the total. A new season joins the list with its first match.',
           'The team’s figures, brought down to one set so that they can be compared.',
           'One season against another. Tap a line to open that season.',
         ] },
-        { p: 'Further down: the table of players. Tap a column title to sort, and a player to see her progress match by match, in all her teams and all her seasons.' },
+        { h: 'Match by match' },
+        { shot: 'graphs', alt: 'The graphs of the season', pins: [
+          'The chosen match. Tap a column to choose another one.',
+          'The figure of the season for each type of fault, here the direct faults.',
+          'One column per match, with its number. The chosen match has a strong colour in every graph.',
+          'The dotted line: the average. A column of faults lower than the line is better than usual.',
+          'Per set, to compare matches of different lengths; or the total.',
+        ] },
+        { p: 'Further down, the table of players: tap a column title to sort, and a player to see her progress match by match, in all her teams and all her seasons.' },
         { tip: 'A match in July still belongs to last season? Open the match → <b>•••</b> → “Edit match info” → “Season”.' },
       ],
     },
@@ -462,11 +478,21 @@ export function mount(root, ctx) {
   const sections = () => [...main.querySelectorAll('.gd-sec')];
   /** Highlights the section being read; the last one once the bottom is reached. */
   function spy() {
+    if (heading) return settle(150); // on the way to the section that was tapped
     const line = main.getBoundingClientRect().top + 120;
     const list = sections();
     const end = main.scrollTop + main.clientHeight >= main.scrollHeight - 4;
     const now = end ? list[list.length - 1] : list.filter((s) => s.getBoundingClientRect().top <= line).pop() || list[0];
     if (now.dataset.sec !== current) mark(now.dataset.sec);
+  }
+  let heading = false;
+  let timer = 0;
+  function settle(ms) {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      heading = false;
+      if (main.isConnected) spy();
+    }, ms);
   }
   function mark(id) {
     current = id;
@@ -482,10 +508,17 @@ export function mount(root, ctx) {
   }
 
   const off = on(root, 'click', 'button', async (e, b) => {
-    if (b.dataset.go) return show(b.dataset.go, true);
+    if (b.dataset.go) {
+      heading = true;
+      settle(400);
+      mark(b.dataset.go);
+      return show(b.dataset.go, true);
+    }
     if (b.dataset.act === 'back') return ctx.from ? history.back() : ctx.navigate('/', { replace: true });
     if (b.dataset.lang && b.dataset.lang !== getLang()) {
       const keep = current;
+      clearTimeout(timer);
+      heading = false;
       await store.saveSettings({ lang: b.dataset.lang });
       setLang(b.dataset.lang);
       render();

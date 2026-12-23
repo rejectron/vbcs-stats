@@ -302,7 +302,7 @@ export function highlights(players) {
  *   record    { won, lost, setsWon, setsLost }
  *   counts, summary, setsPlayed
  *   players   like matchStats().players plus matches (played) and perMatch:
- *               [{ matchId, points, faults, reception, defence, blocked, pm, sets }] aligned with `matches`
+ *               [{ matchId, points, faults, reception, defence, blocked, pm, sets, errors: { type: n } }] aligned with `matches`
  *               (null where the player did not play)
  */
 export function seasonStats(matches, teamId = null) {
@@ -363,7 +363,8 @@ export function seasonStats(matches, teamId = null) {
         a.srv.won += p.srv.won;
         a.srv.lost += p.srv.lost;
       }
-      a.perMatch[mi] = { matchId: m.id, points: p.points, faults: p.faults, reception: p.reception, defence: p.defence, blocked: p.blocked, pm: p.pm, sets: p.setsPlayed };
+      a.perMatch[mi] = { matchId: m.id, points: p.points, faults: p.faults, reception: p.reception, defence: p.defence, blocked: p.blocked, pm: p.pm, sets: p.setsPlayed,
+        errors: Object.fromEntries(OUR_ERROR_TYPES.map((k) => [k, p.counts[k]])) };
     }
   });
 

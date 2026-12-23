@@ -229,7 +229,22 @@ for (const lang of ['fr', 'en']) {
     ['.ss-year', [0, 0.5], [-16, 0]],
     ['.ss-kpis .card:nth-child(3)', [1, 0]],
     ['.ss-yrow', [0, 0.5], [-14, 0]],
-  ]);
+  ], { clip: await page.evaluate(() => ({ x: 0, y: 0, width: innerWidth, height: document.querySelector('.ss-trend-host').getBoundingClientRect().top - 8 })) });
+  // the graphs: current season, latest match chosen
+  await page.selectOption('.ss-year', { index: 0 });
+  await page.waitForTimeout(300);
+  await page.evaluate(() => {
+    const b = document.querySelector('.page-body');
+    b.scrollTop += document.querySelector('.ss-trend-host').getBoundingClientRect().top - b.getBoundingClientRect().top - 10;
+  });
+  await page.waitForTimeout(200);
+  await shot('graphs', [
+    ['.ev-sel', [0, 0.5], [-4, 0]],
+    ['.ev-4 .ev-p:nth-child(3) .ev-sum', [0, 0.5], [-16, 5]],
+    ['.ev-4 .ev-p:nth-child(3) .ev-col.on', [0.5, 0.2], [0, 0]],
+    ['.ev-4 .ev-p:nth-child(3) .ev-avg', [0, 0], [-4, 0]],
+    ['.ss-trend-host .seg', [0, 0.5], [-14, 0]],
+  ], { clip: '.ss-trend-host', pad: 6, width: 1500 });
 
   // two coaches: which team is this?
   await page.evaluate(async () => {

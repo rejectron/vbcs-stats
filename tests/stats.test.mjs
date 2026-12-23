@@ -269,10 +269,10 @@ test('seasonStats: record, ordering, perMatch alignment with nulls, aggregation'
   const D = season.players.find((p) => p.id === 'D');
   assert.deepEqual(C.perMatch.map((x) => x && x.matchId), [m1.id, null]);
   assert.equal(C.matches, 1);
-  assert.deepEqual(C.perMatch[0], { matchId: m1.id, points: 2, faults: 0, reception: 0, defence: 0, blocked: 0, pm: 2, sets: 2 });
+  assert.deepEqual(C.perMatch[0], { matchId: m1.id, points: 2, faults: 0, reception: 0, defence: 0, blocked: 0, pm: 2, sets: 2, errors: { serve_err: 0, att_err: 0, direct_err: 0 } });
   assert.equal(D.matches, 2);
-  assert.deepEqual(D.perMatch[0], { matchId: m1.id, points: 2, faults: 0, reception: 0, defence: 0, blocked: 0, pm: 2, sets: 1 });
-  assert.deepEqual(D.perMatch[1], { matchId: m2.id, points: 2, faults: 0, reception: 0, defence: 0, blocked: 0, pm: 2, sets: 1 });
+  assert.deepEqual(D.perMatch[0], { matchId: m1.id, points: 2, faults: 0, reception: 0, defence: 0, blocked: 0, pm: 2, sets: 1, errors: { serve_err: 0, att_err: 0, direct_err: 0 } });
+  assert.deepEqual(D.perMatch[1], { matchId: m2.id, points: 2, faults: 0, reception: 0, defence: 0, blocked: 0, pm: 2, sets: 1, errors: { serve_err: 0, att_err: 0, direct_err: 0 } });
   assert.equal(D.counts.kill, 3);
   assert.equal(D.counts.tip, 1);
   assert.equal(D.points, 4);

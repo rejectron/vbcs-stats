@@ -6,6 +6,7 @@ import { OUR_ERROR_TYPES } from '../model.js';
 import { seasonStats, highlights } from '../stats.js';
 import { playerTag } from '../fmt.js';
 import { inSeason, seasonsOf, seasonLabel, groupBySeason } from '../seasons.js';
+import { series, pickMatch, evolutionGroup, evolutionHead, evolutionKey, scrollToLatest, redrawEvolution } from '../evolution.js';
 import { store } from '../store.js';
 
 addStrings({
@@ -37,12 +38,9 @@ addStrings({
     'ss.k.reception': 'Aces adverses reçus / set',
     'ss.k.offered': 'Offerts par l’adversaire / set',
     'ss.k.balance': 'Bilan gagnés − fautes / set',
-    'ss.trend': 'Tendance par match',
+    'ss.trend': 'Évolution, match par match',
     'ss.perSet': 'Par set',
     'ss.total': 'Total',
-    'ss.perSetSeg': 'par set',
-    'ss.totalSeg': 'total',
-    'ss.legendEarned': 'Points gagnés',
     'ss.highlights': 'Points forts',
     'ss.h.scorer': 'Meilleure marqueuse',
     'ss.h.plusMinus': 'Meilleur +/−',
@@ -93,11 +91,8 @@ addStrings({
     'ss.playerChart': 'Match par match',
     'ss.legendPoints': 'Points',
     'ss.legendFaults': 'Fautes',
-    'ss.legendLost': 'Points subis (réception, défense, contrées)',
-    'ss.legendPm': '+/−',
     'ss.noOpp': 'Adversaire ?',
     'ss.noDate': 'Sans date',
-    'ss.aria.trend': 'Fautes et points par match',
   },
   en: {
     'ss.title': 'Season',
@@ -127,12 +122,9 @@ addStrings({
     'ss.k.reception': 'Their aces taken / set',
     'ss.k.offered': 'Offered by opponents / set',
     'ss.k.balance': 'Balance earned − faults / set',
-    'ss.trend': 'Trend per match',
+    'ss.trend': 'Match by match',
     'ss.perSet': 'Per set',
     'ss.total': 'Total',
-    'ss.perSetSeg': 'per set',
-    'ss.totalSeg': 'total',
-    'ss.legendEarned': 'Points earned',
     'ss.highlights': 'Highlights',
     'ss.h.scorer': 'Top scorer',
     'ss.h.plusMinus': 'Best +/−',
@@ -183,11 +175,8 @@ addStrings({
     'ss.playerChart': 'Match by match',
     'ss.legendPoints': 'Points',
     'ss.legendFaults': 'Faults',
-    'ss.legendLost': 'Points lost on her (reception, defence, blocked)',
-    'ss.legendPm': '+/−',
     'ss.noOpp': 'Opponent ?',
     'ss.noDate': 'No date',
-    'ss.aria.trend': 'Faults and points per match',
   },
 });
 
@@ -195,8 +184,7 @@ addStrings({
 
 const FAULTS = ['serve_err', 'rec_err', 'att_err', 'direct_err']; // paper order; reception is shown but is not one of our faults (see stats.js)
 const OURS = FAULTS.filter((k) => OUR_ERROR_TYPES.includes(k));
-const fi = (k) => FAULTS.indexOf(k) + 1; // number of a category: its colour and its sort key
-const lostOn = (e) => e.reception + e.defence + e.blocked; // points the opponent earned on her
+const fi = (k) => FAULTS.indexOf(k) + 1; // number of a category: its sort key
 const isNum = (v) => typeof v === 'number' && isFinite(v);
 const div = (a, b) => (b > 0 ? a / b : null);
 
@@ -213,16 +201,7 @@ const zeroSpan = (s, v) => (v === 0 ? html`<span class="zero">${s}</span>` : s);
 /** Day and month; with the year too once the figures cover several seasons. */
 const shortDate = (iso, withYear = false) => fmtDate(iso, getLang(), withYear ? { day: 'numeric', month: 'short', year: '2-digit' } : { day: 'numeric', month: 'short' }) || t('ss.noDate');
 const manySeasons = (season) => new Set(season.matches.map((m) => m.season)).size > 1;
-const clip = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 const oppLabel = (m) => m.opponent || t('ss.noOpp');
-
-function niceMax(v) {
-  if (!(v > 0)) return 4;
-  const steps = [1, 2, 4, 5, 6, 8, 10];
-  const mag = Math.pow(10, Math.floor(Math.log10(v)));
-  for (const s of steps) if (s * mag >= v) return s * mag;
-  return 10 * mag;
-}
 
 /** Teams that have at least one tracked set, default selection. */
 export function pickTeamId(teams, matches, preferred) {
@@ -234,7 +213,7 @@ export function pickTeamId(teams, matches, preferred) {
 
 /** Season to show: the one asked for if the team has it (null = all of them), else its latest one. */
 export function pickSeason(years, wanted) {
-  if (wanted === null && years.length > 1) return null;
+  if (wanted === null && years.length) return null;
   return years.includes(wanted) ? wanted : years[0] ?? undefined;
 }
 
@@ -245,8 +224,8 @@ export function renderHead(team, season, teams, { years = [], year = years[0] } 
   const n = season ? season.matches.length : 0;
   const sub = team ? t(n === 1 ? 'ss.sub1' : 'ss.sub', { team: team.name || t('ss.team'), n }) : '';
   return html`
-    <div class="grow"><h1>${year === null ? t('ss.all') : year === undefined ? t('ss.title') : t('ss.titleOf', { s: seasonLabel(year) })}</h1>${sub ? html`<div class="sub">${sub}</div>` : ''}</div>
-    ${years.length > 1
+    <div class="grow ss-title"><h1>${year === null ? t('ss.all') : year === undefined ? t('ss.title') : t('ss.titleOf', { s: seasonLabel(year) })}</h1>${sub ? html`<div class="sub">${sub}</div>` : ''}</div>
+    ${years.length
       ? html`<select class="select ss-year" aria-label="${t('ss.pick')}">
           ${years.map((y) => html`<option value="${y}" ${y === year ? raw('selected') : ''}>${seasonLabel(y)}</option>`)}
           <option value="all" ${year === null ? raw('selected') : ''}>${t('ss.all')}</option>
@@ -287,83 +266,33 @@ export function renderKeyFigures(season) {
   </section>`;
 }
 
-function legend(items) {
-  return html`<div class="ss-legend">${items.map(
-    ([color, label, kind]) => html`<span class="ss-leg"><i class="ss-sw ${kind || ''}" style="--c:${color}"></i>${label}</span>`
-  )}</div>`;
-}
-
-/** Our faults stacked, reception errors in a bar of their own, earned points as a line; one group per match. */
-export function renderTrendChart(season, mode = 'set') {
+/** Points and faults of the team, match by match; `pick`: the match chosen by the coach. */
+export function renderTrendCard(season, mode = 'set', pick = null) {
   const ms = season.matches;
-  const n = ms.length;
-  const perSet = mode === 'set';
-  const padL = 46, padR = 18, padT = 26, padB = 62, H = 330;
-  const slot = Math.max(86, Math.min(190, 760 / Math.max(n, 1)));
-  const W = Math.max(640, Math.round(padL + padR + n * slot));
-  const sl = (W - padL - padR) / n;
-  const val = (m, v) => (perSet ? div(v, m.setsPlayed) ?? 0 : v);
-  const stacks = ms.map((m) => OURS.map((k) => val(m, m.counts[k])));
-  const recs = ms.map((m) => val(m, m.counts.rec_err));
-  const earned = ms.map((m) => val(m, m.summary.earned));
-  const max = niceMax(Math.max(0, ...stacks.map((s) => s.reduce((a, b) => a + b, 0)), ...recs, ...earned));
-  const wy = manySeasons(season);
-  const ch = H - padT - padB;
-  const y = (v) => padT + ch - (v / max) * ch;
-  const ticks = [0, 1, 2, 3, 4].map((i) => (max * i) / 4);
-  const bw = Math.min(46, sl * 0.5);
-  const cx = (i) => padL + sl * (i + 0.5);
-
-  const grid = ticks.map(
-    (v) => html`<line x1="${padL}" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}" class="${v === 0 ? 'ss-axis' : 'ss-grid'}"/>
-      <text x="${padL - 8}" y="${y(v) + 4}" class="ss-tick" text-anchor="end">${perSet ? fmt1(v).replace(/[,.]0$/, '') : fmtInt(v)}</text>`
-  );
-  const groups = ms.map((m, i) => {
-    let acc = 0;
-    const segs = stacks[i].map((v, k) => {
-      if (!(v > 0)) return '';
-      const y0 = y(acc + v);
-      const h = y(acc) - y0;
-      acc += v;
-      return html`<rect x="${cx(i) - bw / 2}" y="${y0}" width="${bw * 0.62}" height="${Math.max(h, 0.5)}" rx="${h > 6 ? 3 : 1}" fill="var(--ss-f${fi(OURS[k])})"><title>${t('short.' + OURS[k])} : ${perSet ? fmt1(v) : fmtInt(v)}</title></rect>`;
-    });
-    if (recs[i] > 0) {
-      segs.push(html`<rect x="${cx(i) + bw * 0.18}" y="${y(recs[i])}" width="${bw * 0.32}" height="${Math.max(y(0) - y(recs[i]), 0.5)}" rx="2" fill="var(--ss-f${fi('rec_err')})"><title>${t('short.rec_err')} : ${perSet ? fmt1(recs[i]) : fmtInt(recs[i])}</title></rect>`);
-    }
-    return html`<g class="ss-grp" data-match="${m.id}" role="link" tabindex="0" aria-label="${shortDate(m.date, wy)} ${oppLabel(m)}">
-      <rect class="ss-hit" x="${padL + sl * i}" y="0" width="${sl}" height="${H}"/>
-      ${segs}
-      <text x="${cx(i)}" y="${H - padB + 22}" class="ss-xl ss-xl-d" text-anchor="middle">${shortDate(m.date, wy)}</text>
-      <text x="${cx(i)}" y="${H - padB + 40}" class="ss-xl" text-anchor="middle">${clip(oppLabel(m), Math.max(8, Math.floor(sl / 8)))}</text>
-    </g>`;
-  });
-  const pts = earned.map((v, i) => `${cx(i).toFixed(1)},${y(v).toFixed(1)}`);
-  const line = n > 1 ? html`<polyline points="${pts.join(' ')}" class="ss-line"/>` : '';
-  const dots = earned.map(
-    (v, i) => html`<circle cx="${cx(i)}" cy="${y(v)}" r="5.5" class="ss-dot"/>
-      <text x="${cx(i) + (bw / 2 + 6)}" y="${y(v) + 4}" class="ss-dotl">${perSet ? fmt1(v) : fmtInt(v)}</text>`
-  );
-  return html`<svg class="ss-svg" viewBox="0 0 ${W} ${H}" style="min-width:${W}px" role="img" aria-label="${t('ss.aria.trend')}">
-    ${grid}${groups}${line}${dots}
-  </svg>`;
-}
-
-export function renderTrendCard(season, mode = 'set') {
-  return html`<section class="card ss-card">
+  const sel = pickMatch(ms, pick);
+  const sets = ms.map((m) => m.setsPlayed);
+  const make = (def, get) => series(def, ms.map(get), sets, mode);
+  return html`<section class="card ss-card ev">
     <div class="ss-card-head">
-      <div class="card-title">${t('ss.trend')}</div>
+      <h2 class="ss-h2">${t('ss.trend')}</h2>
       <div class="seg seg-sm" data-seg="trend">
         <button type="button" data-mode="set" class="${mode === 'set' ? 'active' : ''}">${t('ss.perSet')}</button>
         <button type="button" data-mode="total" class="${mode === 'total' ? 'active' : ''}">${t('ss.total')}</button>
       </div>
     </div>
-    ${legend([
-      ...[...OURS, 'rec_err'].map((k) => [`var(--ss-f${fi(k)})`, t('short.' + k)]),
-      ['var(--us)', t('ss.legendEarned'), 'ss-sw-dot'],
-    ])}
-    <div class="ss-chart-scroll">${renderTrendChart(season, mode)}</div>
+    ${evolutionHead(sel, ms)}
+    ${evolutionGroup([
+      make({ key: 'earned', title: t('ss.ev.earned'), tone: 'us', good: 1 }, (m) => m.summary.earned),
+      make({ key: 'faults', title: t('ss.ev.faults'), tone: 'bad' }, (m) => m.summary.faults),
+    ], ms, sel?.id, { height: 112, names: true })}
+    <h3 class="ss-h3">${t('ss.ev.byType')} <small>${t('ss.ev.apart')}</small></h3>
+    ${evolutionGroup(faultSeries((k) => make({ key: k, title: t('ss.ev.' + k), tone: 'bad' }, (m) => m.counts[k]), (def) => make(def, (m) => m.counts.rec_err)), ms, sel?.id, { cols: 4, height: 84 })}
+    ${evolutionKey(ms.length)}
   </section>`;
 }
+
+/** Our three kinds of fault, then reception, which is counted apart (see stats.js). */
+const faultSeries = (ours, reception) => [...OURS.map(ours), reception({ key: 'rec_err', title: t('ss.ev.rec_err'), tone: 'warn' })];
 
 export function renderHighlights(season) {
   const h = highlights(season.players);
@@ -463,7 +392,7 @@ const COLS = [
   { key: 'sets', label: 'ss.col.sets', cls: 'n' },
   { key: 'points', label: 'ss.col.points', cls: 'n', two: true },
   { key: 'faults', label: 'ss.col.faults', cls: 'n', two: true },
-  ...[...OURS, 'rec_err'].map((k) => ({ key: 'f' + fi(k), short: k, dot: fi(k), cls: 'n ss-fc' })),
+  ...[...OURS, 'rec_err'].map((k) => ({ key: 'f' + fi(k), short: k, cls: 'n ss-fc' })),
   { key: 'def', label: 'ss.col.def', title: 'ss.col.def.title', cls: 'n' },
   { key: 'blocked', label: 'ss.col.blocked', title: 'ss.col.blocked.title', cls: 'n' },
   { key: 'pm', label: 'ss.col.pm', cls: 'n' },
@@ -484,7 +413,7 @@ export function renderPlayersTable(season, { sort = { key: 'number', dir: 'asc' 
     const active = sort.key === c.key;
     return html`<th class="${c.cls}" title="${c.short ? t('type.' + c.short) : c.title ? t(c.title) : ''}" aria-sort="${active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}">
       <button type="button" class="ss-th ${active ? 'on' : ''}" data-sort="${c.key}">
-        ${c.dot ? html`<i class="ss-sw ss-sw-sq" style="--c:var(--ss-f${c.dot})"></i>` : ''}${label}<span class="ss-arrow">${active ? (sort.dir === 'asc' ? '▲' : '▼') : ''}</span>
+        ${label}<span class="ss-arrow">${active ? (sort.dir === 'asc' ? '▲' : '▼') : ''}</span>
       </button></th>`;
   });
   const body = rows.map(({ p, r }) => {
@@ -538,7 +467,7 @@ export function renderMatchesTable(season) {
       <thead><tr>
         <th>${t('ss.col.date')}</th><th>${t('ss.col.opp')}</th><th>${t('ss.col.result')}</th><th>${t('ss.col.sets2')}</th>
         <th class="n">${t('ss.col.earned')}</th>
-        ${[...OURS, 'rec_err'].map((k) => html`<th class="n ss-fc" title="${t('type.' + k)}"><i class="ss-sw ss-sw-sq" style="--c:var(--ss-f${fi(k)})"></i>${t('ss.fc.' + k)}</th>`)}
+        ${[...OURS, 'rec_err'].map((k) => html`<th class="n ss-fc" title="${t('type.' + k)}">${t('ss.fc.' + k)}</th>`)}
         <th class="n">${t('ss.col.offered')}</th>
       </tr></thead>
       <tbody>${groupBySeason(rows).map((g) => html`${wy ? html`<tr class="ss-yr"><th colspan="${cols}">${t('ss.titleOf', { s: seasonLabel(g.season) })}</th></tr>` : ''}${g.matches.map((m) => {
@@ -594,53 +523,38 @@ function renderPlayerSeasons(seasons) {
     <h3 class="ss-h3">${t('ss.playerChart')}</h3>`;
 }
 
-/** Player detail: bigger per-match chart (points up, faults down, +/− line). */
-export function renderPlayerChart(season, p) {
-  const ms = season.matches;
-  const n = ms.length;
-  const per = p.perMatch;
-  const padL = 40, padR = 16, padT = 20, padB = 54, H = 280;
-  const slot = Math.max(72, Math.min(150, 700 / Math.max(n, 1)));
-  const W = Math.max(620, Math.round(padL + padR + n * slot));
-  const sl = (W - padL - padR) / n;
-  const up = Math.max(1, ...per.map((m) => (m ? m.points : 0)), ...per.map((m) => (m ? Math.max(m.pm, 0) : 0)));
-  const dn = Math.max(1, ...per.map((m) => (m ? m.faults + lostOn(m) : 0)), ...per.map((m) => (m ? Math.max(-m.pm, 0) : 0)));
-  const U = niceMax(up), D = niceMax(dn);
-  const ch = H - padT - padB;
-  const unit = ch / (U + D);
-  const y0 = padT + U * unit;
-  const y = (v) => y0 - v * unit;
-  const cx = (i) => padL + sl * (i + 0.5);
-  const bw = Math.min(34, sl * 0.4);
-  const wy = manySeasons(season);
-  const ticks = [...new Set([U, U / 2, 0, -D / 2, -D].map((v) => Math.round(v)))];
-  const grid = ticks.map(
-    (v) => html`<line x1="${padL}" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}" class="${v === 0 ? 'ss-axis' : 'ss-grid'}"/><text x="${padL - 8}" y="${y(v) + 4}" class="ss-tick" text-anchor="end">${v}</text>`
-  );
-  const bars = ms.map((m, i) => {
-    const e = per[i];
-    const label = html`<text x="${cx(i)}" y="${H - padB + 22}" class="ss-xl ss-xl-d" text-anchor="middle">${shortDate(m.date, wy)}</text>
-      <text x="${cx(i)}" y="${H - padB + 40}" class="ss-xl" text-anchor="middle">${clip(oppLabel(m), Math.max(7, Math.floor(sl / 8)))}</text>`;
-    if (!e) return html`<g>${label}<text x="${cx(i)}" y="${y0 - 8}" class="ss-xl" text-anchor="middle">–</text></g>`;
-    return html`<g>
-      ${e.points ? html`<rect x="${cx(i) - bw / 2}" y="${y(e.points)}" width="${bw}" height="${e.points * unit}" rx="3" fill="var(--good)"/>` : ''}
-      ${e.faults ? html`<rect x="${cx(i) - bw / 2}" y="${y0}" width="${bw}" height="${e.faults * unit}" rx="3" fill="var(--bad)"/>` : ''}
-      ${lostOn(e) ? html`<rect x="${cx(i) - bw / 2}" y="${y0 + e.faults * unit}" width="${bw}" height="${lostOn(e) * unit}" rx="3" fill="var(--warn)"/>` : ''}
-      ${label}</g>`;
-  });
-  const pts = per.map((e, i) => (e ? [cx(i), y(e.pm), e.pm] : null));
-  let d = '';
-  let pen = false;
-  pts.forEach((q) => {
-    if (!q) return (pen = false);
-    d += `${pen ? 'L' : 'M'}${q[0].toFixed(1)} ${q[1].toFixed(1)} `;
-    pen = true;
-  });
-  const dots = pts.map((q) => (q ? html`<circle cx="${q[0]}" cy="${q[1]}" r="5" class="ss-dot ss-dot-ink"/><text x="${q[0] + bw / 2 + 5}" y="${q[1] + 4}" class="ss-dotl">${signed(q[2])}</text>` : ''));
-  return html`<svg class="ss-svg" viewBox="0 0 ${W} ${H}" style="min-width:${W}px" role="img" aria-label="${t('ss.playerChart')}">
-    ${grid}${bars}<path d="${d}" class="ss-line ss-line-ink"/>${dots}</svg>`;
+/** The same graphs for one player: her counts, match by match. */
+export function renderPlayerEvolution(season, p, pick = null) {
+  const at = season.matches.map((m, i) => ({ m, e: p.perMatch[i] }));
+  const ms = at.filter((x) => x.e).map((x) => x.m); // the matches she played
+  const es = at.filter((x) => x.e).map((x) => x.e);
+  const sel = pickMatch(ms, pick);
+  const sets = es.map((e) => Math.max(1, e.sets));
+  const make = (def, get) => series(def, es.map(get), sets, 'total');
+  return html`${evolutionHead(sel, ms)}
+    ${evolutionGroup([
+      make({ key: 'points', title: t('ss.legendPoints'), tone: 'pm', good: 1 }, (e) => e.points),
+      make({ key: 'faults', title: t('ss.legendFaults'), tone: 'bad' }, (e) => e.faults),
+    ], ms, sel?.id, { height: 80, names: true })}
+    <h3 class="ss-h3">${t('ss.ev.herByType')} <small>${t('ss.ev.apart')}</small></h3>
+    ${evolutionGroup(faultSeries((k) => make({ key: k, title: t('ss.ev.' + k), tone: 'bad' }, (e) => e.errors[k]), (def) => make(def, (e) => e.reception)), ms, sel?.id, { cols: 4, height: 56, now: false })}
+    <h3 class="ss-h3">${t('ss.ev.balance')}</h3>
+    ${evolutionGroup([make({ key: 'pm', title: '+/−', note: t('ss.ev.pm'), tone: 'pm', good: 1, plus: true }, (e) => e.pm)], ms, sel?.id, { cols: 1, height: 96, names: true })}
+    ${evolutionKey(ms.length)}`;
 }
 
+addStrings({
+  fr: {
+    'ss.ev.earned': 'Points gagnés', 'ss.ev.faults': 'Nos fautes', 'ss.ev.byType': 'Nos fautes, par type', 'ss.ev.herByType': 'Ses fautes, par type',
+    'ss.ev.serve_err': 'Service', 'ss.ev.att_err': 'Attaque', 'ss.ev.direct_err': 'Fautes directes', 'ss.ev.rec_err': 'Réception', 'ss.ev.apart': 'la réception est comptée à part',
+    'ss.ev.balance': 'Bilan', 'ss.ev.pm': 'points − fautes − points subis',
+  },
+  en: {
+    'ss.ev.earned': 'Points earned', 'ss.ev.faults': 'Our faults', 'ss.ev.byType': 'Our faults, by type', 'ss.ev.herByType': 'Her faults, by type',
+    'ss.ev.serve_err': 'Serve', 'ss.ev.att_err': 'Attack', 'ss.ev.direct_err': 'Direct faults', 'ss.ev.rec_err': 'Reception', 'ss.ev.apart': 'reception is counted apart',
+    'ss.ev.balance': 'Balance', 'ss.ev.pm': 'points − faults − points lost on her',
+  },
+});
 addStrings({
   fr: { 'ss.fc.serve_err': 'Serv.', 'ss.fc.rec_err': 'Réc.', 'ss.fc.att_err': 'Att.', 'ss.fc.direct_err': 'Dir.' },
   en: { 'ss.fc.serve_err': 'Serve', 'ss.fc.rec_err': 'Rec.', 'ss.fc.att_err': 'Att.', 'ss.fc.direct_err': 'Direct' },
@@ -665,10 +579,7 @@ export function renderPlayerSheet(season, p, { showTeam = false, seasons = [] } 
       ${stat(t('ss.m.reception'), p.reception)}${stat(t('ss.m.defence'), p.defence)}${stat(t('ss.m.blocked'), p.blocked)}${stat(t('ss.m.pm'), signed(p.pm), cls(p.pm))}
       ${stat(t('ss.m.eff'), eff == null ? '–' : pct(eff))}
     </div>
-    <div class="ss-pchart">
-      ${legend([['var(--good)', t('ss.legendPoints')], ['var(--bad)', t('ss.legendFaults')], ['var(--warn)', t('ss.legendLost')], ['var(--ink)', t('ss.legendPm'), 'ss-sw-dot']])}
-      <div class="ss-chart-scroll">${renderPlayerChart(season, p)}</div>
-    </div>
+    <div class="ss-pchart ev">${renderPlayerEvolution(season, p)}</div>
     ${seasons.length > 1 ? renderPlayerSeasons(seasons) : ''}
     <div class="table-wrap"><table class="table ss-table">
       <thead><tr><th>${t('ss.col.date')}</th><th>${t('ss.col.opp')}</th><th class="n">${t('ss.col.sets')}</th><th class="n">${t('ss.col.points')}</th><th class="n">${t('ss.col.faults')}</th><th class="n">${t('ss.fc.rec_err')}</th><th class="n">${t('ss.col.def')}</th><th class="n">${t('ss.col.blocked')}</th><th class="n">${t('ss.col.pm')}</th></tr></thead>
@@ -684,7 +595,7 @@ export function renderPlayerSheet(season, p, { showTeam = false, seasons = [] } 
 export function renderBody(season, state, bySeason = []) {
   return html`${renderKeyFigures(season)}
     ${bySeason.length > 1 ? renderSeasonsTable(bySeason, season) : ''}
-    <div class="ss-trend-host">${renderTrendCard(season, state.trendMode)}</div>
+    <div class="ss-trend-host">${renderTrendCard(season, state.trendMode, state.match)}</div>
     ${renderHighlights(season)}
     <div class="ss-players-host">${renderPlayersCard(season, state)}</div>
     ${renderMatchesTable(season)}`;
@@ -694,7 +605,7 @@ export function renderBody(season, state, bySeason = []) {
 
 export function mount(root, ctx) {
   // year: undefined = the latest season of the team, null = all its seasons
-  const state = { teamId: null, year: undefined, trendMode: 'set', mode: 'total', sort: { key: 'number', dir: 'asc' } };
+  const state = { teamId: null, year: undefined, trendMode: 'set', match: null, mode: 'total', sort: { key: 'number', dir: 'asc' } };
   let season = null;
   let years = [];
   let bySeason = [];
@@ -716,9 +627,15 @@ export function mount(root, ctx) {
     const has = season && season.matches.length > 0;
     root.innerHTML = html`<header class="page-head">${renderHead(team, season, teams(), { years, year: state.year })}</header>
       <div class="page-body ss-body">${has ? renderBody(season, state, bySeason) : renderEmpty()}</div>`;
+    scrollToLatest(trendHost());
   }
   const body = () => root.querySelector('.ss-body');
-  const repaintTrend = () => (root.querySelector('.ss-trend-host').innerHTML = renderTrendCard(season, state.trendMode));
+  const trendHost = () => root.querySelector('.ss-trend-host');
+  const trendCard = () => renderTrendCard(season, state.trendMode, state.match);
+  const repaintTrend = () => {
+    trendHost().innerHTML = trendCard();
+    scrollToLatest(trendHost());
+  };
   const repaintPlayers = () => (root.querySelector('.ss-players-host').innerHTML = renderPlayersCard(season, state));
 
   paint();
@@ -741,6 +658,10 @@ export function mount(root, ctx) {
     on(root, 'click', '[data-seg="trend"] [data-mode]', (e, el) => {
       state.trendMode = el.dataset.mode;
       repaintTrend();
+    }),
+    on(root, 'click', '[data-ev]', (e, el) => {
+      state.match = el.dataset.ev;
+      redrawEvolution(trendHost(), trendCard(), el);
     }),
     on(root, 'click', '[data-seg="players"] [data-mode]', (e, el) => {
       state.mode = el.dataset.mode;
@@ -778,8 +699,16 @@ export function mount(root, ctx) {
           : ''}${renderPlayerSheet(s.stats, s.p, { showTeam: key !== 'team', seasons: perYear })}`;
       };
       const sheet = openSheet({ title: `${p.number !== '' ? p.number + ' · ' : ''}${p.name || playerTag(p)}`, wide: true, cls: 'ss-sheet', content: view('team') });
+      let shown = 'team';
+      scrollToLatest(sheet.el);
       on(sheet.el, 'click', '[data-scope]', (ev, b) => {
-        sheet.body.innerHTML = view(b.dataset.scope);
+        shown = b.dataset.scope;
+        sheet.body.innerHTML = view(shown);
+        scrollToLatest(sheet.el);
+      });
+      on(sheet.el, 'click', '[data-ev]', (ev, col) => {
+        const s = scopes.find((x) => x.key === shown);
+        redrawEvolution(sheet.el.querySelector('.ss-pchart'), renderPlayerEvolution(s.stats, s.p, col.dataset.ev), col);
       });
       on(sheet.el, 'click', '[data-match]', (ev, row) => {
         sheet.close();
@@ -794,6 +723,15 @@ export function mount(root, ctx) {
       }
     })
   );
+
+  let width = window.innerWidth;
+  const onResize = () => {
+    if (window.innerWidth === width) return;
+    width = window.innerWidth; // the tablet was turned, maybe with a player's sheet open
+    scrollToLatest(document);
+  };
+  window.addEventListener('resize', onResize);
+  offs.push(() => window.removeEventListener('resize', onResize));
 
   const offStore = store.onChange?.((what) => (what === 'matches' || what === 'teams') && paint());
   return () => {

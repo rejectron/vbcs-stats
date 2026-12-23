@@ -45,8 +45,9 @@ test('pickSeason: the wanted season if the team has it, else its latest; null me
   assert.equal(pickSeason([2027, 2026], 2026), 2026);
   assert.equal(pickSeason([2027, 2026], 2019), 2027);
   assert.equal(pickSeason([2027, 2026], null), null);
-  assert.equal(pickSeason([2026], null), 2026); // one season only: "all" is that season
+  assert.equal(pickSeason([2026], null), null); // "all" can be chosen with a single season too
   assert.equal(pickSeason([], undefined), undefined);
+  assert.equal(pickSeason([], null), undefined); // no match, no season
 });
 
 test('the seasons add up to the cross-season total, for the team and for each player', () => {
@@ -71,5 +72,9 @@ test('the seasons add up to the cross-season total, for the team and for each pl
   assert.equal(body.split('class="ss-yr"').length - 1, 2);
   assert.match(String(renderHead(team, all, [team], { years: [2026, 2025], year: null })), /Toutes les saisons<\/h1>/);
   assert.match(String(renderHead(team, per[0].stats, [team], { years: [2026, 2025], year: 2026 })), /Saison 2026-2027<\/h1>/);
-  assert.equal(String(renderHead(team, all, [team], { years: [2026], year: 2026 })).includes('ss-year'), false);
+  // the menu is there from the first season on, so that it can be found; not without any match
+  const one = String(renderHead(team, all, [team], { years: [2026], year: 2026 }));
+  assert.match(one, /ss-year/);
+  assert.equal((one.match(/<option/g) || []).length, 2);
+  assert.equal(String(renderHead(team, null, [team], { years: [] })).includes('ss-year'), false);
 });
