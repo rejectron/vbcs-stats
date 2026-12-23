@@ -1,7 +1,7 @@
 // The players of one match, as opposed to the team's whole pool.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newTeam, newPlayer, newMatch, newSet, makeEvent, replay, benchPlayers, matchPlayers, matchPool, playersUsed, setMatchRoster, normalizeMatch } from '../js/model.js';
+import { newTeam, newPlayer, newMatch, newSet, makeEvent, replay, benchPlayers, matchPlayers, matchPool, playersUsed, matchesPlayed, setMatchRoster, normalizeMatch } from '../js/model.js';
 import { matchStats } from '../js/stats.js';
 
 const IDS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'];
@@ -72,4 +72,19 @@ test('statistics only list players who took part, whatever the roster says', () 
   s.events.push(makeEvent('ace', { playerId: 'A' }));
   m.sets.push(s);
   assert.equal(matchStats(m).players.map((p) => p.id).join(''), 'ABCDEF');
+});
+
+test('matchesPlayed counts the matches a player took part in, not the ones she only sat out', () => {
+  const played = mkMatch();
+  const s = newSet(played, { lineup: ['A', 'B', 'C', 'D', 'E', 'F'], liberos: ['G'] });
+  s.events.push(makeEvent('sub', { out: 'A', in: 'H' }));
+  played.sets.push(s);
+  const benched = mkMatch();
+  setMatchRoster(benched, IDS); // everyone is on the list, nobody has entered yet
+  const matches = [played, benched];
+  assert.equal(matchesPlayed('A', matches), 1); // starting six
+  assert.equal(matchesPlayed('G', matches), 1); // libero
+  assert.equal(matchesPlayed('H', matches), 1); // came on
+  assert.equal(matchesPlayed('I', matches), 0); // only ever on a roster
+  assert.equal(matchesPlayed('A', []), 0);
 });

@@ -1,9 +1,11 @@
 /* VBCS Stats — team roster editor. Changes are saved as you type. */
 import { store } from '../store.js';
 import { t, tn, addStrings } from '../i18n.js';
-import { html, on, icon, toast, confirmDialog, openSheet } from '../ui.js';
-import { newTeam, newPlayer, POSITIONS, sortPlayers } from '../model.js';
+import { html, on, icon, toast, confirmDialog, chooseDialog, openSheet } from '../ui.js';
+import { newTeam, newPlayer, POSITIONS, sortPlayers, matchesPlayed } from '../model.js';
 import { exportTeam } from '../io.js';
+import { mergeTeams, relink } from '../teamlink.js';
+import { askTeamMatch } from '../teammatch.js';
 
 addStrings({
   fr: {
@@ -24,8 +26,30 @@ addStrings({
     'team.delete': 'Supprimer cette équipe',
     'team.delete.title': 'Supprimer l’équipe « {name} » ?',
     'team.delete.text': 'Les matchs déjà suivis sont conservés.',
-    'team.remove.title': 'Retirer {name} de l’effectif ?',
-    'team.remove.text': 'Ses statistiques dans les matchs déjà suivis sont conservées.',
+    'team.merge': 'Fusionner avec une autre équipe…',
+    'team.merge.hint': 'Si la même équipe existe deux fois sur cette tablette.',
+    'team.merge.which': 'Quelle équipe fusionner dans « {name} » ?',
+    'team.merge.which.text': 'Ses matchs seront rattachés à « {name} », puis elle sera supprimée.',
+    'team.merge.done': 'Équipes fusionnées : {what}',
+    'team.merge.matches': '{n} match rattaché|{n} matchs rattachés',
+    'team.merge.added': '{n} joueuse ajoutée|{n} joueuses ajoutées',
+    'team.unlink': 'Oublier l’équipe associée|Oublier les {n} équipes associées',
+    'team.unlink.hint': 'Au prochain import, l’app redemandera si l’équipe de l’autre tablette est celle-ci. Les matchs déjà importés ne changent pas.',
+    'team.unlink.done': 'Association oubliée',
+    'team.remove.title': 'Supprimer {name} ?',
+    'team.remove.text': 'Elle n’a joué aucun match : elle est simplement effacée de l’effectif.',
+    'team.retire.title': 'Retirer {name} de l’effectif ?',
+    'team.retire.text': 'Elle a joué {n} : elle n’est pas effacée, elle passe dans « Anciennes joueuses ». Ses statistiques restent dans les matchs et dans la saison, elle n’est plus proposée pour les nouveaux matchs, et vous pouvez la réactiver quand vous voulez.',
+    'team.retire.ok': 'Retirer',
+    'team.undo': 'Annuler',
+    'team.retire.done': '{name} est passée dans « Anciennes joueuses »',
+    'team.former': 'Anciennes joueuses',
+    'team.former.hint': 'Plus proposées pour les nouveaux matchs. Leurs statistiques sont conservées.',
+    'team.former.count': '{n} ancienne|{n} anciennes',
+    'team.played': '{n} match joué|{n} matchs joués',
+    'team.reactivate': 'Réactiver',
+    'team.reactivate.done': '{name} est de retour dans l’effectif',
+    'team.removeBtn': 'Retirer de l’effectif',
     'team.empty.title': 'Créez votre équipe',
     'team.empty.text': 'Ajoutez vos joueuses avec leur numéro : chaque action du match pourra leur être attribuée en un geste.',
     'team.create': 'Créer une équipe',
@@ -56,8 +80,30 @@ addStrings({
     'team.delete': 'Delete this team',
     'team.delete.title': 'Delete the team “{name}”?',
     'team.delete.text': 'Matches already tracked are kept.',
-    'team.remove.title': 'Remove {name} from the roster?',
-    'team.remove.text': 'Her statistics in matches already tracked are kept.',
+    'team.merge': 'Merge with another team…',
+    'team.merge.hint': 'When the same team exists twice on this tablet.',
+    'team.merge.which': 'Which team to merge into “{name}”?',
+    'team.merge.which.text': 'Its matches will be moved to “{name}”, then it will be deleted.',
+    'team.merge.done': 'Teams merged: {what}',
+    'team.merge.matches': '{n} match moved|{n} matches moved',
+    'team.merge.added': '{n} player added|{n} players added',
+    'team.unlink': 'Forget the linked team|Forget the {n} linked teams',
+    'team.unlink.hint': 'At the next import the app will ask again whether the other tablet’s team is this one. Matches already imported do not change.',
+    'team.unlink.done': 'Link forgotten',
+    'team.remove.title': 'Delete {name}?',
+    'team.remove.text': 'She has not played any match: she is simply erased from the pool.',
+    'team.retire.title': 'Retire {name} from the pool?',
+    'team.retire.text': 'She has played {n}: she is not erased, she moves to “Former players”. Her statistics stay in the matches and in the season, she is no longer offered for new matches, and you can bring her back whenever you like.',
+    'team.retire.ok': 'Retire',
+    'team.undo': 'Undo',
+    'team.retire.done': '{name} moved to “Former players”',
+    'team.former': 'Former players',
+    'team.former.hint': 'No longer offered for new matches. Their statistics are kept.',
+    'team.former.count': '{n} former|{n} former',
+    'team.played': '{n} match played|{n} matches played',
+    'team.reactivate': 'Bring back',
+    'team.reactivate.done': '{name} is back in the pool',
+    'team.removeBtn': 'Remove from the pool',
     'team.empty.title': 'Create your team',
     'team.empty.text': 'Add your players with their numbers: every action of the match can then be attributed to them in one tap.',
     'team.create': 'Create a team',
@@ -122,6 +168,62 @@ export function mount(root, ctx) {
     return persist();
   };
 
+  async function bringBack(id) {
+    const p = team?.players.find((x) => x.id === id);
+    if (!p || p.active !== false) return;
+    p.active = true;
+    await flush();
+    render();
+    toast(t('team.reactivate.done', { name: p.name || '#' + p.number }), { tone: 'good' });
+  }
+
+  /** The same team typed twice on this tablet: its matches and players come into this one. */
+  async function mergeWithAnother() {
+    const others = otherTeams();
+    const dropId =
+      others.length === 1
+        ? others[0].id
+        : await chooseDialog({
+            title: t('team.merge.which', { name: teamLabel(team) }),
+            text: t('team.merge.which.text', { name: teamLabel(team) }),
+            options: others.map((x) => ({ value: x.id, label: teamLabel(x), hint: tn('team.count', x.players.length) })),
+          });
+    const drop = store.getTeam(dropId);
+    if (!drop) return;
+    await flush();
+    const moving = store.matches.filter((m) => m.teamId === drop.id).length;
+    const answer = await askTeamMatch({ id: drop.id, name: drop.name, players: drop.players }, { into: team, matches: moving });
+    if (!answer) return;
+    const res = mergeTeams(team, drop, answer.players, store.matches);
+    await store.saveTeam(team);
+    for (const m of res.matches) await store.saveMatch(m);
+    // files that still carry the dropped team's ids must land in this team from now on
+    await store.saveLinks(relink(store.links, team, drop, answer.players));
+    await store.deleteTeam(drop.id);
+    await store.saveSettings({ lastTeamId: team.id });
+    render();
+    const what = [tn('team.merge.matches', res.matches.length), res.added.length ? tn('team.merge.added', res.added.length) : ''].filter(Boolean).join(', ');
+    toast(t('team.merge.done', { what }), { tone: 'good', ms: 5000 });
+  }
+
+  /* A player who has played is never erased: she is retired (inactive) and can come back. */
+  const current = () => team.players.filter((p) => p.active !== false);
+  const former = () => team.players.filter((p) => p.active === false);
+  const played = (p) => matchesPlayed(p.id, store.matches);
+  const who = (p) => p.name || '#' + p.number;
+  const countText = () => [tn('team.count', current().length), former().length ? tn('team.former.count', former().length) : ''].filter(Boolean).join(' · ');
+
+  function formerRow(p) {
+    const n = played(p);
+    return html`<div class="tm-former-row" data-id="${p.id}">
+      <b class="num">${p.number !== '' ? p.number : '–'}</b>
+      <span class="tm-former-name">${p.name || '—'}</span>
+      <span class="tm-former-played">${tn('team.played', n)}</span>
+      <button class="btn btn-sm btn-soft" type="button" data-act="reactivate">${icon('undo', 18)}${t('team.reactivate')}</button>
+      ${n ? '' : html`<button class="icon-btn tm-del" type="button" data-act="remove" aria-label="${t('common.delete')}">${icon('trash', 20)}</button>`}
+    </div>`;
+  }
+
   function row(p) {
     return html`<div class="tm-row" data-id="${p.id}">
       <input class="input tm-num num" inputmode="numeric" maxlength="3" data-f="number" value="${p.number}" placeholder="${t('team.number')}" aria-label="${t('team.number')}">
@@ -132,7 +234,7 @@ export function mount(root, ctx) {
       <select class="select tm-pos" data-f="pos" aria-label="${t('team.position')}">
         ${POSITIONS.map((pos) => html`<option value="${pos}" ${p.pos === pos ? 'selected' : ''}>${t('pos.' + pos)}</option>`)}
       </select>
-      <button class="icon-btn tm-del" type="button" data-act="remove" aria-label="${t('common.delete')}">${icon('trash', 20)}</button>
+      <button class="icon-btn tm-del" type="button" data-act="remove" aria-label="${t('team.removeBtn')}">${icon('trash', 20)}</button>
     </div>`;
   }
 
@@ -149,7 +251,7 @@ export function mount(root, ctx) {
     }
     root.innerHTML = html`
       <header class="page-head">
-        <div class="grow"><h1>${t('team.title')}</h1><p class="sub" id="tm-count">${tn('team.count', team.players.length)}</p></div>
+        <div class="grow"><h1>${t('team.title')}</h1><p class="sub" id="tm-count">${countText()}</p></div>
         <select class="select tm-switch" data-act-change="switch" aria-label="${t('team.title')}">
           ${store.teams.map((x) => html`<option value="${x.id}" ${x.id === team.id ? 'selected' : ''}>${x.name || '—'}</option>`)}
           <option value="__new">＋ ${t('team.new')}</option>
@@ -168,11 +270,18 @@ export function mount(root, ctx) {
               <button class="btn btn-sm btn-ghost" type="button" data-act="sort">${t('team.sort')}</button></div>
             <p class="muted tm-poolhint">${t('team.pool.hint')}</p>
             <div class="tm-rows">
-              ${team.players.length ? team.players.map(row) : html`<p class="muted tm-none">${t('team.rows.empty')}</p>`}
+              ${current().length ? current().map(row) : html`<p class="muted tm-none">${t('team.rows.empty')}</p>`}
             </div>
             <button class="btn btn-soft btn-lg btn-block tm-add" type="button" data-act="add">${icon('plus', 22)}${t('team.add')}</button>
             ${candidates().length ? html`<button class="btn btn-ghost btn-block tm-addfrom" type="button" data-act="addfrom">${icon('users', 20)}${t('team.addFrom')}</button>` : ''}
           </section>
+          ${former().length
+            ? html`<section class="card tm-former">
+                <div class="card-title">${t('team.former')} · ${former().length}</div>
+                <p class="muted tm-poolhint">${t('team.former.hint')}</p>
+                <div class="tm-former-rows">${sortPlayers(former()).map(formerRow)}</div>
+              </section>`
+            : ''}
         </div>
       </div>`;
   }
@@ -229,7 +338,7 @@ export function mount(root, ctx) {
       save();
       root.querySelector('.tm-none')?.remove();
       root.querySelector('.tm-rows').insertAdjacentHTML('beforeend', row(p));
-      root.querySelector('#tm-count').textContent = tn('team.count', team.players.length);
+      root.querySelector('#tm-count').textContent = countText();
       const el = root.querySelector(`.tm-row[data-id="${p.id}"] .tm-num`);
       el?.focus();
       el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -263,17 +372,29 @@ export function mount(root, ctx) {
         await store.saveTeam(team);
       });
     } else if (a === 'remove') {
-      const id = b.closest('.tm-row')?.dataset.id;
+      const id = b.closest('[data-id]')?.dataset.id;
       const p = team.players.find((x) => x.id === id);
       if (!p) return;
-      const named = p.name || p.number;
-      if (named) {
-        const ok = await confirmDialog({ title: t('team.remove.title', { name: p.name || '#' + p.number }), text: t('team.remove.text'), ok: t('common.delete'), cancel: t('common.cancel'), danger: true });
+      const n = played(p);
+      if (n) {
+        // she has statistics: she leaves the pool without leaving the records
+        const ok = await confirmDialog({ title: t('team.retire.title', { name: who(p) }), text: t('team.retire.text', { n: tn('n.matches', n) }), ok: t('team.retire.ok'), cancel: t('common.cancel') });
+        if (!ok) return;
+        p.active = false;
+        await flush();
+        render();
+        toast(t('team.retire.done', { name: who(p) }), { action: t('team.undo'), onAction: () => bringBack(p.id), ms: 6000 });
+        return;
+      }
+      if (p.name || p.number) {
+        const ok = await confirmDialog({ title: t('team.remove.title', { name: who(p) }), text: t('team.remove.text'), ok: t('common.delete'), cancel: t('common.cancel'), danger: true });
         if (!ok) return;
       }
       team.players = team.players.filter((x) => x.id !== id);
       await flush();
       render();
+    } else if (a === 'reactivate') {
+      await bringBack(b.closest('[data-id]')?.dataset.id);
     } else if (a === 'sort') {
       team.players = sortPlayers(team.players);
       await flush();
@@ -287,6 +408,12 @@ export function mount(root, ctx) {
         content: html`<p class="confirm-text">${t('team.share.hint')}</p>
           <div class="choice-list">
             <button class="choice" type="button" data-m="new"><strong>${t('team.new')}</strong></button>
+            ${otherTeams().length
+              ? html`<button class="choice" type="button" data-m="merge"><strong>${t('team.merge')}</strong><span>${t('team.merge.hint')}</span></button>`
+              : ''}
+            ${store.linksTo(team.id).length
+              ? html`<button class="choice" type="button" data-m="unlink"><strong>${tn('team.unlink', store.linksTo(team.id).length)}</strong><span>${t('team.unlink.hint')}</span></button>`
+              : ''}
             <button class="choice choice-danger" type="button" data-m="delete"><strong>${t('team.delete')}</strong></button>
           </div>`,
       });
@@ -296,6 +423,12 @@ export function mount(root, ctx) {
         sheet.close();
         if (m === 'new') {
           await createTeam();
+        } else if (m === 'merge') {
+          await mergeWithAnother();
+        } else if (m === 'unlink') {
+          const mine = new Set(store.linksTo(team.id));
+          await store.saveLinks(Object.fromEntries(Object.entries(store.links).filter(([id]) => !mine.has(id))));
+          toast(t('team.unlink.done'));
         } else {
           const ok = await confirmDialog({ title: t('team.delete.title', { name: team.name || '—' }), text: t('team.delete.text'), ok: t('common.delete'), cancel: t('common.cancel'), danger: true });
           if (!ok) return;

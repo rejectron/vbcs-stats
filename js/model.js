@@ -529,6 +529,11 @@ export function playersUsed(match) {
   return used;
 }
 
+/** In how many of these matches the player took part (lineup, libero, substitution or an action). */
+export function matchesPlayed(playerId, matches) {
+  return matches.filter((m) => playersUsed(m).has(playerId)).length;
+}
+
 /** Says who is here. A player who already took part stays on the list whatever is asked. */
 export function setMatchRoster(match, ids) {
   const keep = new Set([...ids, ...playersUsed(match)]);

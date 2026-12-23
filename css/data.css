@@ -244,3 +244,11 @@
 .dt-browser-note .row {
   flex: none;
 }
+
+/* a match that looks like one already tracked here, a roster that is one of our teams */
+.dt-st-twin {
+  color: #8a5a00;
+}
+.dt-st-linked {
+  color: var(--us);
+}

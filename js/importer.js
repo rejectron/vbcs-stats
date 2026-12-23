@@ -1,7 +1,7 @@
 /* VBCS Stats — import with a preview: shows what a backup file holds before anything is written. */
 import { t, tn, addStrings, getLang } from './i18n.js';
 import { html, on, toast, openSheet, fmtDate } from './ui.js';
-import { pickFile, readImportFile, importFromFile, applyImport, importedText } from './io.js';
+import { pickFile, readImportFile, importFromFile, settleImport, applyImport, importedText } from './io.js';
 import { usName, oppName, setsText } from './fmt.js';
 
 addStrings({
@@ -13,6 +13,9 @@ addStrings({
     'imp.status.newer': 'Plus récent que sur cette tablette',
     'imp.status.same': 'Déjà sur cette tablette',
     'imp.status.older': 'Plus ancien que sur cette tablette',
+    'imp.status.twin': 'Ressemble à un match déjà présent',
+    'imp.team.linked': 'Effectif {name} : c’est votre équipe « {ours} »',
+    'imp.cancelled': 'Import annulé',
     'imp.team.new': 'Effectif {name} : nouveau',
     'imp.team.newer': 'Effectif {name} : plus récent, sera mis à jour',
     'imp.team.same': 'Effectif {name} : déjà à jour',
@@ -30,6 +33,9 @@ addStrings({
     'imp.status.newer': 'More recent than on this tablet',
     'imp.status.same': 'Already on this tablet',
     'imp.status.older': 'Older than on this tablet',
+    'imp.status.twin': 'Looks like a match already here',
+    'imp.team.linked': 'Roster {name}: it is your team “{ours}”',
+    'imp.cancelled': 'Import cancelled',
     'imp.team.new': 'Roster {name}: new',
     'imp.team.newer': 'Roster {name}: more recent, will be updated',
     'imp.team.same': 'Roster {name}: already up to date',
@@ -53,7 +59,7 @@ function preview(pv) {
   return new Promise((resolve) => {
     const checked = new Set(pv.matches.filter((x) => x.status === 'new' || x.status === 'newer').map((x) => x.match.id));
     // rosters that are new or more recent come along even when no match is ticked
-    const rosters = pv.teams.filter((x) => x.status === 'new' || x.status === 'newer').length;
+    const rosters = pv.teams.filter((x) => x.status === 'new' || x.status === 'newer' || x.status === 'linked').length;
     let result = null;
     const sheet = openSheet({
       title: t('imp.title'),
@@ -81,7 +87,7 @@ function preview(pv) {
             : html`<p class="muted">${t('imp.empty')}</p>`}
         </div>
         ${pv.teams.length
-          ? html`<ul class="dt-imp-teams">${pv.teams.map(({ team, status }) => html`<li class="dt-st-${status}">${t('imp.team.' + status, { name: team.name })}</li>`)}</ul>`
+          ? html`<ul class="dt-imp-teams">${pv.teams.map(({ team, status, ours }) => html`<li class="dt-st-${status}">${t('imp.team.' + status, { name: team.name, ours })}</li>`)}</ul>`
           : ''}
         <div class="sheet-actions">
           <button class="btn btn-ghost" type="button" data-close>${t('imp.cancel')}</button>
@@ -114,5 +120,10 @@ export async function importWithPreview() {
     return null;
   }
   if (pv.kind === 'match' || pv.kind === 'team') return importFromFile(file);
+  // a team the tablet has never seen: whose it is comes first, the list of matches after
+  if (!(await settleImport(pv))) {
+    toast(t('imp.cancelled'));
+    return null;
+  }
   return preview(pv);
 }

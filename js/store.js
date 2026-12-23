@@ -47,6 +47,8 @@ export const store = {
   teams: [],
   matches: [],
   settings: { lang: 'fr', coach: '', lastTeamId: '' },
+  /** Teams created on another tablet that the coach said are ours: { [their team id]: { teamId, players: { [their id]: our id } } } */
+  links: {},
   persisted: false,
   memoryOnly: false,
 
@@ -57,6 +59,7 @@ export const store = {
       this.matches = (await tx('matches', 'readonly', (s) => s.getAll())) || [];
       const saved = await tx('kv', 'readonly', (s) => s.get('settings'));
       if (saved) Object.assign(this.settings, saved);
+      this.links = (await tx('kv', 'readonly', (s) => s.get('teamLinks'))) || {};
       // Matches recorded with an earlier version of the app follow today's rules
       // from now on. Their date stamp is kept, so they do not look "newer" than
       // the same match on the other coach's tablet.
@@ -98,7 +101,28 @@ export const store = {
   async deleteTeam(id) {
     this.teams = this.teams.filter((t) => t.id !== id);
     await tx('teams', 'readwrite', (s) => s.delete(id));
+    // an answer that pointed at this team has nothing to point at any more
+    const left = Object.fromEntries(Object.entries(this.links).filter(([, l]) => l.teamId !== id));
+    if (Object.keys(left).length !== Object.keys(this.links).length) await this.saveLinks(left);
     emit('teams');
+  },
+
+  /* teams of another tablet that are one of ours (see teamlink.js) */
+  /** The link for their team id, when the team it points at still exists. */
+  getLink(theirTeamId) {
+    const link = this.links[theirTeamId];
+    return link && this.getTeam(link.teamId) ? link : null;
+  },
+  async saveLinks(links) {
+    this.links = links;
+    await tx('kv', 'readwrite', (s) => s.put(links, 'teamLinks'));
+  },
+  saveLink(theirTeamId, link) {
+    return this.saveLinks({ ...this.links, [theirTeamId]: link });
+  },
+  /** Their team ids that were said to be this team of ours. */
+  linksTo(teamId) {
+    return Object.keys(this.links).filter((id) => this.links[id].teamId === teamId);
   },
 
   /* matches */
