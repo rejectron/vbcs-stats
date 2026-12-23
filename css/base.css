@@ -131,11 +131,27 @@ button {
   gap: 6px;
 }
 .rail-logo {
+  /* the club logo is also the way back to the welcome screen */
+  display: block;
   width: 64px;
   height: 64px;
   margin: 2px 0 16px;
   border-radius: 50%;
   filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.5));
+  transition: transform 0.15s ease;
+}
+.rail-logo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+.rail-logo:active {
+  transform: scale(0.92);
+}
+.rail-logo:focus-visible {
+  outline: 3px solid rgba(255, 255, 255, 0.7);
+  outline-offset: 3px;
 }
 .rail-btn {
   width: 72px;
@@ -927,6 +943,16 @@ svg.court {
   .rail-spacer,
   .rail-btn.active::before {
     display: none;
+  }
+  .page-head {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  .rail-btn {
+    /* five entries must share a phone's width */
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
   }
   .page {
     height: auto;

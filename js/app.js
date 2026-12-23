@@ -73,7 +73,7 @@ async function render() {
     appEl.innerHTML = html`
       <div class="shell">
         <nav class="rail">
-          <img class="rail-logo" src="icons/club-logo.png" alt="Volleyball Club Sierre" width="64" height="64">
+          <a class="rail-logo" href="#/welcome" aria-label="${t('nav.welcome')}" title="${t('nav.welcome')}"><img src="icons/club-logo.png" alt="" width="64" height="64"></a>
           ${RAIL.map(
             (r) => html`<a class="rail-btn ${r.id === route.rail ? 'active' : ''}" href="#${r.path}">${icon(r.icon, 24)}<span>${t(r.label)}</span></a>`
           )}
