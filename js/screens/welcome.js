@@ -17,6 +17,7 @@ addStrings({
     'wl.f3.d': 'Par joueuse, par set, sur la saison, et en PDF.',
     'wl.f4': 'À deux coachs',
     'wl.f4.d': 'Exportez un match, l’autre coach l’importe.',
+    'wl.guide': 'Comment utiliser l’app',
     'wl.open': 'Ouvrir mes matchs',
     'wl.team': 'Créer mon équipe',
     'wl.demo': 'Essayer avec la démo',
@@ -37,6 +38,7 @@ addStrings({
     'wl.f3.d': 'Per player, per set, over the season, and as a PDF.',
     'wl.f4': 'Two coaches, one match',
     'wl.f4.d': 'Export a match, the other coach imports it.',
+    'wl.guide': 'How to use the app',
     'wl.open': 'Open my matches',
     'wl.team': 'Create my team',
     'wl.demo': 'Try it with the demo',
@@ -79,6 +81,7 @@ export function mount(root, ctx) {
 
   function render() {
     const lang = getLang();
+    const guide = html`<button class="wl-btn" type="button" data-act="guide">${icon('info', 22)}${t('wl.guide')}</button>`;
     root.innerHTML = html`
       <div class="wl-root">
         ${ART}
@@ -98,11 +101,11 @@ export function mount(root, ctx) {
           </ul>
           <div class="wl-actions">
             ${hasData()
-              ? html`<button class="wl-btn wl-btn-main" type="button" data-act="open">${t('wl.open')}${icon('forward', 22)}</button>`
+              ? html`<button class="wl-btn wl-btn-main" type="button" data-act="open">${t('wl.open')}${icon('forward', 22)}</button>${guide}`
               : html`<button class="wl-btn wl-btn-main" type="button" data-act="team">${icon('users', 22)}${t('wl.team')}</button>
                   <button class="wl-btn" type="button" data-act="demo">${icon('play', 18)}${t('wl.demo')}</button>`}
           </div>
-          ${hasData() ? '' : html`<button class="wl-link" type="button" data-act="import">${icon('import', 18)}${t('wl.import')}</button>`}
+          ${hasData() ? '' : html`<div class="wl-actions wl-actions-2">${guide}<button class="wl-link" type="button" data-act="import">${icon('import', 18)}${t('wl.import')}</button></div>`}
         </div>
         <p class="wl-foot">${t('wl.by', { name: APP_AUTHOR })} · ${t('wl.version', { v: APP_VERSION })}</p>
       </div>`;
@@ -121,6 +124,7 @@ export function mount(root, ctx) {
     }
     const act = b.dataset.act;
     if (!act) return;
+    if (act === 'guide') return ctx.navigate('/guide'); // its back button returns here
     b.disabled = true;
     await seen();
     if (act === 'demo') {

@@ -8,6 +8,7 @@ import { startFolderBackup, folderStatus } from './folder.js';
 /* Routes. `rail` = which side-rail entry is highlighted; no rail = full-screen. */
 const ROUTES = [
   { re: /^\/welcome$/, load: () => import('./screens/welcome.js') },
+  { re: /^\/guide$/, load: () => import('./screens/guide.js') },
   { re: /^\/$/, load: () => import('./screens/home.js'), rail: 'home' },
   { re: /^\/season$/, load: () => import('./screens/season.js'), rail: 'season' },
   { re: /^\/team$/, load: () => import('./screens/team.js'), rail: 'team' },
@@ -30,6 +31,8 @@ const RAIL = [
 const appEl = document.getElementById('app');
 let cleanup = null;
 let renderToken = 0;
+let shownPath = null; // the screen on display, and the one it was opened from
+let fromPath = null;
 
 export function navigate(path, { replace = false } = {}) {
   const target = '#' + path;
@@ -46,6 +49,7 @@ async function render() {
   const route = ROUTES.find((r) => r.re.test(path));
   if (!route) return navigate('/', { replace: true });
   const params = path.match(route.re).slice(1).map(decodeURIComponent);
+  if (path !== shownPath) [fromPath, shownPath] = [shownPath, path];
 
   if (cleanup) {
     try {
@@ -87,7 +91,7 @@ async function render() {
     root = appEl.querySelector('#screen');
   }
 
-  const ctx = { params, navigate, refresh: render };
+  const ctx = { params, navigate, refresh: render, from: fromPath };
   try {
     cleanup = (await mod.mount(root, ctx)) || null;
   } catch (err) {

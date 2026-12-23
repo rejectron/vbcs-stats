@@ -215,6 +215,14 @@
   gap: 12px;
   margin-top: 28px;
 }
+.wl-actions-2 {
+  align-items: center;
+  gap: 8px 20px;
+  margin-top: 12px;
+}
+.wl-actions-2 .wl-link {
+  margin-top: 0;
+}
 .wl-btn {
   display: inline-flex;
   align-items: center;
@@ -306,6 +314,12 @@
   }
   .wl-actions {
     margin-top: 20px;
+  }
+  .wl-actions-2 {
+    margin-top: 10px;
+  }
+  .wl-btn {
+    min-height: 52px;
   }
   .wl-art {
     width: min(54vw, 96vh);

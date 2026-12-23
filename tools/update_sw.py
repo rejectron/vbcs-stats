@@ -14,7 +14,7 @@ import sys
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 TOP = ['index.html', 'manifest.webmanifest']
-DIRS = ['css', 'js', 'icons']
+DIRS = ['css', 'js', 'icons', 'img']
 
 
 def app_files():

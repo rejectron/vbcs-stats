@@ -20,6 +20,7 @@ The data stays in the browser of the device; nothing is sent anywhere.
 python3 -m http.server 5183        # then open http://localhost:5183
 node --test                        # unit tests
 python3 tools/update_sw.py         # after changing any app file: refresh the offline file list
+PLAYWRIGHT=/path/to/playwright/index.mjs node tools/guide_shots.mjs   # after changing a screen shown in the guide: retake its pictures
 ```
 
 ## Licence

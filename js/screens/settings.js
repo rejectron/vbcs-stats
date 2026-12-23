@@ -36,6 +36,7 @@ addStrings({
     'set.about': '{app} · version {v}',
     'set.about.by': 'Conçue et développée par',
     'set.about.license': 'Code sous licence MIT ; textes et visuels sous licence CC BY 4.0. Le logo appartient au Volleyball Club Sierre.',
+    'set.about.guide': 'Comment utiliser l’app',
     'set.about.welcome': 'Revoir l’écran d’accueil',
     'set.about.source': 'Code source et licences',
     'set.offline': 'Sans réseau',
@@ -78,6 +79,7 @@ addStrings({
     'set.about': '{app} · version {v}',
     'set.about.by': 'Designed and developed by',
     'set.about.license': 'Code under the MIT licence; texts and visuals under CC BY 4.0. The logo belongs to Volleyball Club Sierre.',
+    'set.about.guide': 'How to use the app',
     'set.about.welcome': 'See the welcome screen again',
     'set.about.source': 'Source code and licences',
     'set.offline': 'Without a network',
@@ -185,7 +187,8 @@ export function mount(root, ctx) {
               </div>
             </div>
             <div class="row row-wrap">
-              <a class="btn btn-soft" href="#/welcome">${icon('info', 20)}${t('set.about.welcome')}</a>
+              <a class="btn btn-soft" href="#/guide">${icon('info', 20)}${t('set.about.guide')}</a>
+              <a class="btn btn-ghost" href="#/welcome">${t('set.about.welcome')}</a>
               <a class="btn btn-ghost" href="${APP_SOURCE}" target="_blank" rel="noopener">${t('set.about.source')}</a>
             </div>
           </section>

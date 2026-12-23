@@ -1,0 +1,431 @@
+/* The guide: contents on the left (a strip on top in portrait), pictures with numbered dots. */
+.gd {
+  height: 100dvh;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / 236px minmax(0, 1fr);
+  background: var(--bg);
+}
+.gd-head {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: max(12px, var(--safe-t)) max(24px, var(--safe-r)) 12px max(14px, var(--safe-l));
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.gd-head h1 {
+  font-family: var(--font-round);
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+}
+.gd-head .seg button {
+  min-width: 54px;
+  min-height: 40px;
+}
+.gd-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 18px 12px max(18px, var(--safe-b)) max(14px, var(--safe-l));
+  overflow: auto;
+}
+.gd-nav button {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 15px;
+  font-weight: 650;
+  text-align: left;
+  white-space: nowrap;
+}
+.gd-nav button svg {
+  flex: none;
+  color: var(--ink-3);
+}
+.gd-nav button.on {
+  background: var(--brand-soft);
+  color: var(--brand-600);
+}
+.gd-nav button.on svg {
+  color: var(--brand);
+}
+.gd-main {
+  position: relative; /* offsetTop of the sections is measured from here */
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  outline: none;
+}
+.gd-in {
+  max-width: 900px;
+  padding: 18px max(28px, var(--safe-r)) max(40px, var(--safe-b)) 16px;
+}
+
+/* sections */
+.gd-sec {
+  padding: 26px 30px 30px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+.gd-sec + .gd-sec {
+  margin-top: 18px;
+}
+.gd-sec h2 {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  font-family: var(--font-round);
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+}
+.gd-sec-ico {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+.gd-lead {
+  margin-top: 12px;
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.gd-sec h3 {
+  margin-top: 28px;
+  font-family: var(--font-round);
+  font-size: 19px;
+  font-weight: 750;
+}
+.gd-p {
+  margin-top: 14px;
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+/* numbered steps */
+.gd-steps,
+.gd-pins {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 0;
+  counter-reset: gd;
+}
+.gd-steps {
+  display: grid;
+  gap: 12px;
+}
+.gd-steps li,
+.gd-pins li {
+  counter-increment: gd;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 16px;
+  line-height: 1.45;
+}
+.gd-steps li::before,
+.gd-pins li::before,
+.gd-n {
+  content: counter(gd);
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--brand);
+  color: #fff;
+  font-family: var(--font-round);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1;
+}
+.gd-steps li > span {
+  padding-top: 2px;
+}
+
+/* pictures */
+.gd-shot {
+  margin: 20px 0 0;
+}
+.gd-pic {
+  position: relative;
+  border-radius: 16px;
+  box-shadow: 0 0 0 1px var(--line-strong), 0 10px 30px rgba(15, 27, 45, 0.13);
+}
+.gd-pic img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 16px;
+  background: var(--surface-2);
+}
+.gd-shot-sheet {
+  max-width: 640px;
+}
+.gd-dot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--club);
+  box-shadow: 0 2px 8px rgba(15, 27, 45, 0.4);
+  color: #fff;
+  font-family: var(--font-round);
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 800;
+  line-height: 1;
+}
+.gd-shot figcaption {
+  margin-top: 12px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+.gd-pins {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 26px;
+}
+.gd-pins li {
+  font-size: 15px;
+}
+.gd-pins li::before {
+  width: 26px;
+  height: 26px;
+  background: var(--club);
+  font-size: 14px;
+}
+.gd-pins li > span {
+  padding-top: 2px;
+}
+.gd-shot-sheet .gd-pins {
+  grid-template-columns: 1fr;
+}
+
+/* the two taps, close up */
+.gd-taps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 20px;
+}
+.gd-tap p {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+.gd-tap strong {
+  display: block;
+  font-size: 16px;
+  color: var(--ink);
+}
+.gd-touch {
+  position: absolute;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border: 3px solid var(--club);
+  border-radius: 50%;
+  background: rgba(208, 32, 46, 0.16);
+  animation: gd-tap 2.4s ease-out infinite;
+}
+@keyframes gd-tap {
+  0% {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+  25%,
+  70% {
+    transform: none;
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.25);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gd-touch {
+    animation: none;
+  }
+}
+
+/* what → which button */
+.gd-table {
+  margin: 14px 0 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.gd-table > div {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 6px 20px;
+  padding: 12px 16px;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.gd-table > div:nth-child(even) {
+  background: var(--surface-2);
+}
+.gd-table dt {
+  font-weight: 650;
+}
+.gd-table dd {
+  margin: 0;
+  color: var(--ink-2);
+}
+.gd-table i {
+  font-style: normal;
+  font-weight: 700;
+  color: var(--ink);
+}
+.gd-table i.good {
+  color: var(--good-ink);
+}
+.gd-table i.bad {
+  color: var(--bad-ink);
+}
+
+/* notes */
+.gd-note {
+  display: flex;
+  gap: 13px;
+  margin-top: 20px;
+  padding: 14px 18px;
+  border-radius: 16px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.gd-note svg {
+  flex: none;
+  margin-top: 1px;
+}
+.gd-tip {
+  background: var(--brand-soft);
+}
+.gd-tip svg {
+  color: var(--brand);
+}
+.gd-warn {
+  background: var(--warn-soft);
+}
+.gd-warn svg {
+  color: #b97700;
+}
+
+/* questions */
+.gd-faq {
+  margin-top: 12px;
+}
+.gd-faq details + details {
+  border-top: 1px solid var(--line);
+}
+.gd-faq summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 54px;
+  font-size: 16px;
+  font-weight: 650;
+  list-style: none;
+  cursor: pointer;
+}
+.gd-faq summary::-webkit-details-marker {
+  display: none;
+}
+.gd-faq summary svg {
+  flex: none;
+  color: var(--ink-3);
+  transition: transform 0.18s ease;
+}
+.gd-faq details[open] summary svg {
+  transform: rotate(90deg);
+}
+.gd-faq p {
+  padding: 0 0 16px 28px;
+  font-size: 15.5px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.gd-end {
+  display: flex;
+  justify-content: center;
+  padding: 26px 0 8px;
+}
+
+/* portrait and narrow windows: the contents become a strip under the title */
+@media (max-width: 960px) {
+  .gd {
+    grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  .gd-nav {
+    position: relative;
+    flex-direction: row;
+    gap: 6px;
+    padding: 10px max(16px, var(--safe-r)) 10px max(16px, var(--safe-l));
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+    scrollbar-width: none;
+  }
+  .gd-nav::-webkit-scrollbar {
+    display: none;
+  }
+  .gd-nav button {
+    min-height: 44px;
+  }
+  .gd-in {
+    margin: 0 auto;
+    padding-left: max(20px, var(--safe-l));
+    padding-right: max(20px, var(--safe-r));
+  }
+}
+@media (max-width: 620px) {
+  .gd-head h1 {
+    font-size: 19px;
+  }
+  .gd-in {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .gd-sec {
+    padding: 20px 16px 22px;
+  }
+  .gd-sec h2 {
+    font-size: 22px;
+  }
+  .gd-pins,
+  .gd-taps,
+  .gd-table > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gd-dot {
+    width: 20px;
+    height: 20px;
+    border-width: 1.5px;
+    font-size: 11px;
+  }
+}
