@@ -2,10 +2,11 @@
  * t('key') or t('key', { n: 3 }) with {n} placeholders.
  * Screens may register more strings with addStrings({ fr: {...}, en: {...} }).
  */
+import { APP_NAME } from './appinfo.js';
 
 const dict = {
   fr: {
-    'app.name': 'VBCS Stats',
+    'app.name': '{app}',
     'app.update': 'Nouvelle version disponible',
     'app.folderLocked': 'Le dossier de sauvegarde « {name} » attend votre autorisation.',
     'n.matches': '{n} match|{n} matchs',
@@ -115,7 +116,7 @@ const dict = {
   },
 
   en: {
-    'app.name': 'VBCS Stats',
+    'app.name': '{app}',
     'app.update': 'New version available',
     'app.folderLocked': 'The backup folder “{name}” is waiting for your permission.',
     'n.matches': '{n} match|{n} matches',
@@ -238,7 +239,7 @@ export function addStrings(more) {
 export function t(key, vars) {
   let s = dict[lang]?.[key] ?? dict.fr[key] ?? dict.en[key] ?? key;
   if (vars) for (const k of Object.keys(vars)) s = s.replaceAll('{' + k + '}', String(vars[k]));
-  return s;
+  return s.replaceAll('{app}', APP_NAME); // the app's name can be written {app} in any text
 }
 
 /**

@@ -10,10 +10,11 @@
 import { store } from '../store.js';
 import { t, addStrings } from '../i18n.js';
 import { html, on, icon, toast, hideToast, openSheet } from '../ui.js';
-import { TYPES, replay, currentSet, makeEvent, setWinnerByRules, matchScore, playerById, shortName, benchPlayers, sortPlayers, landingPoint, adjustScore, OUR_POINT_TYPES, OUR_ERROR_TYPES, BEATEN_TYPES, MAX_TIMEOUTS } from '../model.js';
+import { TYPES, replay, currentSet, makeEvent, setWinnerByRules, matchScore, playerById, shortName, benchPlayers, matchPlayers, sortPlayers, landingPoint, adjustScore, OUR_POINT_TYPES, OUR_ERROR_TYPES, BEATEN_TYPES, MAX_TIMEOUTS } from '../model.js';
 import { courtSVG, attachCourtInput } from '../court.js';
 import { eventText, playerTag, usName, oppName } from '../fmt.js';
 import { openFinishSet, openMatchScores } from './scores.js';
+import { openRoster } from './roster.js';
 
 addStrings({
   fr: {
@@ -71,7 +72,7 @@ addStrings({
     'live.serve': 'Service',
     'live.libero': 'Libéro',
     'live.bench': 'Banc',
-    'live.roster': 'Effectif',
+    'live.roster': 'Joueuses du match',
     'live.setN': 'Set {n}',
     'live.setOver': 'Set {n} terminé · {us} – {them}',
     'live.setOver.confirm': 'Valider le set',
@@ -92,6 +93,8 @@ addStrings({
     'live.menu.serve': 'Corriger le service',
     'live.menu.serve.hint': 'Qui sert le prochain point ?',
     'live.menu.lineup': 'Modifier la composition de départ',
+    'live.menu.roster': 'Joueuses du match…',
+    'live.menu.roster.hint': 'Une joueuse arrive en retard ? Ajoutez-la au banc.',
     'live.menu.quit': 'Quitter le suivi',
     'live.menu.quit.hint': 'Tout est enregistré, vous pourrez reprendre.',
     'live.edit.player': 'Joueuse',
@@ -157,7 +160,7 @@ addStrings({
     'live.serve': 'Serve',
     'live.libero': 'Libero',
     'live.bench': 'Bench',
-    'live.roster': 'Roster',
+    'live.roster': 'Match roster',
     'live.setN': 'Set {n}',
     'live.setOver': 'Set {n} finished · {us} – {them}',
     'live.setOver.confirm': 'Confirm set',
@@ -178,6 +181,8 @@ addStrings({
     'live.menu.serve': 'Fix the serve',
     'live.menu.serve.hint': 'Who serves the next point?',
     'live.menu.lineup': 'Edit the starting lineup',
+    'live.menu.roster': 'Players for this match…',
+    'live.menu.roster.hint': 'A player arrives late? Add her to the bench.',
     'live.menu.quit': 'Leave tracking',
     'live.menu.quit.hint': 'Everything is saved; you can resume later.',
     'live.edit.player': 'Player',
@@ -496,7 +501,7 @@ export function mount(root, ctx) {
           </div>
         </div>`;
     } else {
-      const all = sortPlayers(match.team.players.filter((p) => p.active !== false));
+      const all = sortPlayers(matchPlayers(match));
       el.players.innerHTML = html`
         <div class="lv-allplayers">
           <div class="lv-players-label"><span>${t('live.roster')}</span></div>
@@ -846,6 +851,7 @@ export function mount(root, ctx) {
                 <button class="btn btn-sm btn-ghost" type="button" data-m="rot-fwd">${t('live.menu.rot.fwd')}${icon('forward', 18)}</button></div></div>`
             : ''}
           <button class="choice" type="button" data-m="lineup"><strong>${t('live.menu.lineup')}</strong></button>
+          <button class="choice" type="button" data-m="roster"><strong>${t('live.menu.roster')}</strong><span>${t('live.menu.roster.hint')}</span></button>
           <button class="choice" type="button" data-m="quit"><strong>${t('live.menu.quit')}</strong><span>${t('live.menu.quit.hint')}</span></button>
         </div>`,
     });
@@ -863,6 +869,14 @@ export function mount(root, ctx) {
       } else if (m === 'rot-back') addMeta('rotfix', { dir: -1 }, t('meta.rotfix'));
       else if (m === 'rot-fwd') addMeta('rotfix', { dir: 1 }, t('meta.rotfix'));
       else if (m === 'lineup') ctx.navigate(`/match/${id}/lineup`);
+      else if (m === 'roster') {
+        openRoster(match, {
+          onDone: () => {
+            save();
+            update();
+          },
+        });
+      }
       else if (m === 'quit') ctx.navigate(`/match/${id}`);
     });
   }
@@ -878,7 +892,8 @@ export function mount(root, ctx) {
       [names.them + ' · ' + t('live.faults'), PANEL.them.err],
       [t('live.inplay'), [...PANEL.us.extra, ...PANEL.them.extra]],
     ];
-    const players = sortPlayers(match.team.players.filter((p) => p.active !== false || p.id === ev.playerId));
+    const here = new Set(matchPlayers(match).map((p) => p.id));
+    const players = sortPlayers(match.team.players.filter((p) => here.has(p.id) || p.id === ev.playerId));
     const sheet = openSheet({
       title: eventText(ev, match),
       wide: true,

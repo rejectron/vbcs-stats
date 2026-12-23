@@ -11,7 +11,8 @@ addStrings({
     'team.count': '{n} joueuse|{n} joueuses',
     'team.name': 'Nom de l’équipe',
     'team.name.ph': 'p. ex. VBC Sierre U20',
-    'team.roster': 'Effectif',
+    'team.roster': 'Effectif complet',
+    'team.pool.hint': 'Toutes les joueuses de l’équipe. À chaque match, vous choisissez celles qui sont présentes.',
     'team.number': 'N°',
     'team.playerName': 'Prénom (et nom)',
     'team.position': 'Poste',
@@ -42,7 +43,8 @@ addStrings({
     'team.count': '{n} player|{n} players',
     'team.name': 'Team name',
     'team.name.ph': 'e.g. VBC Sierre U20',
-    'team.roster': 'Roster',
+    'team.roster': 'Full player pool',
+    'team.pool.hint': 'Every player of the team. For each match you choose who is present.',
     'team.number': 'No.',
     'team.playerName': 'First name (and surname)',
     'team.position': 'Position',
@@ -164,6 +166,7 @@ export function mount(root, ctx) {
           <section class="card">
             <div class="row tm-rosterhead"><div class="card-title grow">${t('team.roster')}</div>
               <button class="btn btn-sm btn-ghost" type="button" data-act="sort">${t('team.sort')}</button></div>
+            <p class="muted tm-poolhint">${t('team.pool.hint')}</p>
             <div class="tm-rows">
               ${team.players.length ? team.players.map(row) : html`<p class="muted tm-none">${t('team.rows.empty')}</p>`}
             </div>

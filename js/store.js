@@ -137,6 +137,8 @@ export const store = {
       const mine = match.team.players.find((q) => q.id === p.id);
       if (!mine) {
         match.team.players.push({ ...p });
+        // she was just added to the pool, most likely for this very match
+        if (Array.isArray(match.roster) && p.active !== false) match.roster.push(p.id);
         changed = true;
       } else if (mine.number !== p.number || mine.name !== p.name || mine.pos !== p.pos || mine.active !== p.active) {
         Object.assign(mine, { number: p.number, name: p.name, pos: p.pos, active: p.active });

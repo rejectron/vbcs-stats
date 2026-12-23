@@ -7,6 +7,7 @@ import { startFolderBackup, folderStatus } from './folder.js';
 
 /* Routes. `rail` = which side-rail entry is highlighted; no rail = full-screen. */
 const ROUTES = [
+  { re: /^\/welcome$/, load: () => import('./screens/welcome.js') },
   { re: /^\/$/, load: () => import('./screens/home.js'), rail: 'home' },
   { re: /^\/season$/, load: () => import('./screens/season.js'), rail: 'season' },
   { re: /^\/team$/, load: () => import('./screens/team.js'), rail: 'team' },
@@ -99,6 +100,9 @@ async function render() {
 async function boot() {
   await store.init();
   setLang(store.settings.lang || 'fr');
+  // First launch on this device (or first launch since the welcome screen exists): say hello once.
+  // Only when the app opens on its home page, so a link to a match is never hijacked.
+  if (!store.settings.welcomeSeen && currentPath() === '/') history.replaceState(null, '', '#/welcome');
   window.addEventListener('hashchange', render);
   // iOS only applies :active styles when a touch listener exists
   document.addEventListener('touchstart', () => {}, { passive: true });

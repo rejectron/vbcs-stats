@@ -6,9 +6,10 @@
 import { store } from '../store.js';
 import { t, tn, addStrings } from '../i18n.js';
 import { html, on, icon, toast } from '../ui.js';
-import { currentSet, newSet, nextSetDefaults, sortPlayers, shortName, matchScore } from '../model.js';
+import { currentSet, newSet, nextSetDefaults, sortPlayers, shortName, matchScore, matchPlayers, matchPool } from '../model.js';
 import { usName, oppName } from '../fmt.js';
 import { openMatchScores } from './scores.js';
+import { openRoster } from './roster.js';
 
 addStrings({
   fr: {
@@ -20,7 +21,9 @@ addStrings({
     'lu.front': 'Avant',
     'lu.back': 'Arrière',
     'lu.libero': 'Libéro',
-    'lu.roster': 'Effectif',
+    'lu.roster': 'Joueuses du match',
+    'lu.roster.edit': 'Présentes…',
+    'lu.noRoster': 'Aucune joueuse n’est notée présente pour ce match.',
     'lu.side': 'Notre côté du terrain',
     'lu.left': 'À gauche',
     'lu.right': 'À droite',
@@ -47,7 +50,9 @@ addStrings({
     'lu.front': 'Front',
     'lu.back': 'Back',
     'lu.libero': 'Libero',
-    'lu.roster': 'Roster',
+    'lu.roster': 'Match roster',
+    'lu.roster.edit': 'Who is here…',
+    'lu.noRoster': 'No player is marked present for this match.',
     'lu.side': 'Our side of the court',
     'lu.left': 'Left',
     'lu.right': 'Right',
@@ -69,6 +74,9 @@ addStrings({
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
 
+/** Matches whose coach was already asked who is here, so the question comes once per visit of the app. */
+const asked = new Set();
+
 export function mount(root, ctx) {
   const [id] = ctx.params;
   const match = store.getMatch(id);
@@ -83,7 +91,7 @@ export function mount(root, ctx) {
     ctx.navigate(`/match/${id}`, { replace: true });
     return;
   }
-  const roster = sortPlayers(match.team.players.filter((p) => p.active !== false));
+  let roster = sortPlayers(matchPlayers(match)); // who is here for this match, not the whole pool
   const known = new Set(roster.map((p) => p.id));
   const d = editing
     ? { ourSide: editing.ourSide, firstServe: editing.firstServe, lineup: editing.lineup, liberos: editing.liberos || [] }
@@ -166,7 +174,11 @@ export function mount(root, ctx) {
               </div>
             </div>
             <div class="card lu-roster">
-              <div class="row"><div class="card-title grow">${t('lu.roster')}</div><button class="btn btn-sm btn-ghost" type="button" data-act="clear">${t('lu.clear')}</button></div>
+              <div class="row">
+                <div class="card-title grow">${t('lu.roster')} <span class="lu-count num">${roster.length}/${matchPool(match).length}</span></div>
+                <button class="btn btn-sm btn-soft" type="button" data-act="roster">${icon('users', 18)}${t('lu.roster.edit')}</button>
+                <button class="btn btn-sm btn-ghost" type="button" data-act="clear">${t('lu.clear')}</button>
+              </div>
               ${roster.length
                 ? html`<div class="lu-chips">
                     ${roster.map((p) => {
@@ -178,6 +190,8 @@ export function mount(root, ctx) {
                       </button>`;
                     })}
                   </div>`
+                : matchPool(match).length
+                ? html`<p class="muted">${t('lu.noRoster')}</p>`
                 : html`<p class="muted">${t('lu.noPlayers')}</p><a class="btn btn-soft" href="#/team">${t('lu.toTeam')}</a>`}
             </div>
             ${editing ? '' : html`<button class="btn btn-ghost lu-skip" type="button" data-act="skip">${t('lu.noLineup')}</button><p class="lu-skip-hint muted">${t('lu.noLineup.hint')}</p>`}
@@ -241,6 +255,8 @@ export function mount(root, ctx) {
         return finish(true);
       case 'skip':
         return finish(false);
+      case 'roster':
+        return editRoster();
       case 'score-only':
         // the coach cannot follow this set: its score is typed in, and the next set can be tracked again
         return openMatchScores(match, {
@@ -255,6 +271,29 @@ export function mount(root, ctx) {
     }
   });
 
+  /** Who is here today. A player taken off the list leaves the court drawn above too. */
+  let rosterSheet = null;
+  function editRoster() {
+    rosterSheet = openRoster(match, {
+      onDone: async () => {
+        await store.saveMatch(match);
+        roster = sortPlayers(matchPlayers(match));
+        const here = new Set(roster.map((p) => p.id));
+        for (let i = 0; i < 8; i++) if (get(i) && !here.has(get(i))) put(i, null);
+        state.sel = nextEmpty();
+        render();
+      },
+    });
+  }
+
   render();
-  return off;
+  // a new match with more players than a six: ask once who came, before the first lineup
+  if (!editing && !match.sets.length && !Array.isArray(match.roster) && matchPool(match).length > 6 && !asked.has(match.id)) {
+    asked.add(match.id);
+    editRoster();
+  }
+  return () => {
+    off();
+    rosterSheet?.close();
+  };
 }

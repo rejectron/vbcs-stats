@@ -389,10 +389,15 @@ export function landingPoint(type, p) {
  *   - rallies recorded after a set was already won are taken out of the set
  *     (kept aside in set.dropped, so nothing is destroyed)
  *   - a team has MAX_TIMEOUTS time-outs per set: any beyond that are taken out the same way
+ *   - the match roster only names players of the match, and never misses one who played
  */
 export function normalizeMatch(match) {
   if (!match || !Array.isArray(match.sets)) return false;
   let changed = false;
+  if (Array.isArray(match.roster) && Array.isArray(match.team?.players)) {
+    const before = match.roster.join();
+    if (setMatchRoster(match, match.roster).join() !== before) changed = true;
+  }
   for (const set of match.sets) {
     if (!Array.isArray(set.events)) continue;
     const target = setTarget(match, set.n);
@@ -484,7 +489,51 @@ export function nextSetDefaults(match) {
 /** Players not on court and not libero, for the bench / substitutions. */
 export function benchPlayers(match, set, st) {
   const used = new Set([...(st.lineup || []), ...(set.liberos || [])]);
-  return sortPlayers(match.team.players.filter((p) => p.active !== false && !used.has(p.id)));
+  return sortPlayers(matchPlayers(match).filter((p) => !used.has(p.id)));
+}
+
+/* ───────────── Who is here for this match ───────────── */
+
+/**
+ * The players of this match (on court or on the bench), as opposed to the team's whole
+ * pool. match.roster lists their ids. Without it (a match from before, or a coach who
+ * never chose) every active player of the pool is in.
+ */
+export function matchPlayers(match) {
+  if (!Array.isArray(match.roster)) return match.team.players.filter((p) => p.active !== false);
+  const here = new Set(match.roster);
+  return match.team.players.filter((p) => here.has(p.id));
+}
+
+/** The pool a match roster is chosen from: active players, plus anyone already on the list. */
+export function matchPool(match) {
+  const here = new Set(Array.isArray(match.roster) ? match.roster : []);
+  return match.team.players.filter((p) => p.active !== false || here.has(p.id));
+}
+
+/** Ids of the players who already took part in the match: lineups, liberos, substitutions, actions. */
+export function playersUsed(match) {
+  const used = new Set();
+  const add = (id) => id && used.add(id);
+  for (const set of match.sets) {
+    (set.lineup || []).forEach(add);
+    (set.liberos || []).forEach(add);
+    for (const ev of set.events || []) {
+      add(ev.playerId);
+      if (ev.type === 'sub') {
+        add(ev.in);
+        add(ev.out);
+      }
+    }
+  }
+  return used;
+}
+
+/** Says who is here. A player who already took part stays on the list whatever is asked. */
+export function setMatchRoster(match, ids) {
+  const keep = new Set([...ids, ...playersUsed(match)]);
+  match.roster = match.team.players.filter((p) => keep.has(p.id)).map((p) => p.id);
+  return match.roster;
 }
 
 /** Position (1..6) of the setter on court, or null when there is not exactly one setter. */

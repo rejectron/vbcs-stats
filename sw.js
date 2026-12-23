@@ -9,7 +9,7 @@
  * file of the app; tests/sw.test.mjs fails if they are out of date. A new BUILD is
  * what makes tablets download the new version.
  */
-const BUILD = '870ae2db9c';
+const BUILD = '9793cdaf75';
 const FILES = [
   'css/base.css',
   'css/data.css',
@@ -18,6 +18,7 @@ const FILES = [
   'css/screens.css',
   'css/season.css',
   'css/stats.css',
+  'css/welcome.css',
   'icons/apple-touch-icon.png',
   'icons/club-logo.png',
   'icons/icon-192.png',
@@ -25,6 +26,7 @@ const FILES = [
   'icons/icon-maskable-512.png',
   'index.html',
   'js/app.js',
+  'js/appinfo.js',
   'js/court.js',
   'js/demo.js',
   'js/fmt.js',
@@ -40,11 +42,13 @@ const FILES = [
   'js/screens/live.js',
   'js/screens/matchstats.js',
   'js/screens/report.js',
+  'js/screens/roster.js',
   'js/screens/scores.js',
   'js/screens/season.js',
   'js/screens/settings.js',
   'js/screens/statparts.js',
   'js/screens/team.js',
+  'js/screens/welcome.js',
   'js/stats.js',
   'js/store.js',
   'js/ui.js',

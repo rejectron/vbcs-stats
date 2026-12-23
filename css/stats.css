@@ -184,6 +184,20 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+@media (max-width: 1000px) {
+  /* portrait: the title keeps a whole line; the score and the buttons share the next one */
+  .ms-head .ms-title {
+    flex: 1 1 calc(100% - 60px);
+  }
+  .ms-head .ms-result {
+    order: 2;
+    flex: 1 1 auto;
+  }
+  .ms-head .ms-actions {
+    order: 3;
+    margin-left: auto;
+  }
+}
 
 /* ───────────── Tables ───────────── */
 .ms-table {

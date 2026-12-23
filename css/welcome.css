@@ -1,0 +1,347 @@
+/* Welcome screen: the one dark, full-bleed page of the app. */
+.wl-root {
+  position: relative;
+  height: 100%;
+  min-height: 100dvh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 18px;
+  padding: max(26px, var(--safe-t)) max(40px, var(--safe-r)) max(22px, var(--safe-b)) max(40px, var(--safe-l));
+  color: #fff;
+  background:
+    radial-gradient(1100px 700px at 92% 112%, rgba(208, 32, 46, 0.34), transparent 62%),
+    radial-gradient(900px 620px at 4% -12%, rgba(29, 79, 215, 0.42), transparent 62%),
+    #0c1018;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.wl-root > :not(.wl-art) {
+  position: relative; /* above the drawing */
+}
+
+/* the drawing: a court from the stands, a ball crossing the net */
+.wl-art {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: min(58vw, 104vh);
+  height: auto;
+  aspect-ratio: 860 / 560;
+  pointer-events: none;
+  animation: wl-fade 0.9s ease both 0.15s;
+}
+.wl-art-floor {
+  fill: rgba(255, 255, 255, 0.04);
+  stroke: rgba(255, 255, 255, 0.3);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.wl-art-lines {
+  stroke: rgba(255, 255, 255, 0.2);
+  stroke-width: 2.5;
+}
+.wl-art-band {
+  fill: rgba(255, 255, 255, 0.05);
+  stroke: rgba(255, 255, 255, 0.5);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+.wl-art-mesh {
+  stroke: rgba(255, 255, 255, 0.2);
+  stroke-width: 1.5;
+}
+.wl-art-posts {
+  stroke: rgba(255, 255, 255, 0.55);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+}
+.wl-art-arc {
+  stroke: #ff5c68;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: 1 15;
+}
+.wl-art-shadow {
+  fill: rgba(0, 0, 0, 0.4);
+}
+.wl-art-ball {
+  animation: wl-float 4.5s ease-in-out infinite;
+}
+.wl-art-ball circle {
+  fill: #fff;
+}
+.wl-art-ball path {
+  stroke: #1b2536;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+/* top line: the club, the language */
+.wl-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.wl-club {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 650;
+  font-size: 15px;
+  letter-spacing: 0.01em;
+  color: rgba(255, 255, 255, 0.78);
+}
+.wl-club img {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.5));
+}
+.wl-lang {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+}
+.wl-lang button {
+  min-width: 52px;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.7);
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 0.04em;
+}
+.wl-lang button.active {
+  background: #fff;
+  color: var(--ink);
+}
+
+/* the message */
+.wl-main {
+  align-self: center;
+  max-width: 660px;
+  display: grid;
+  justify-items: start;
+}
+.wl-main > * {
+  animation: wl-rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.wl-main > :nth-child(2) { animation-delay: 0.06s; }
+.wl-main > :nth-child(3) { animation-delay: 0.12s; }
+.wl-main > :nth-child(4) { animation-delay: 0.18s; }
+.wl-main > :nth-child(5) { animation-delay: 0.26s; }
+.wl-main > :nth-child(6) { animation-delay: 0.32s; }
+.wl-name {
+  font-family: var(--font-round);
+  font-size: clamp(46px, 7.4vw, 88px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.025em;
+}
+.wl-name::before {
+  content: '';
+  display: block;
+  width: 56px;
+  height: 6px;
+  margin-bottom: 20px;
+  border-radius: 3px;
+  background: var(--club);
+}
+.wl-tagline {
+  margin-top: 14px;
+  font-family: var(--font-round);
+  font-size: clamp(22px, 2.6vw, 30px);
+  font-weight: 700;
+  color: #ffd9dc;
+}
+.wl-lead {
+  margin-top: 8px;
+  max-width: 520px;
+  font-size: 17px;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.74);
+}
+.wl-features {
+  list-style: none;
+  width: 100%;
+  margin: 26px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.wl-features li {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 13px 15px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.07);
+}
+.wl-ico {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.12);
+}
+.wl-features strong {
+  display: block;
+  font-size: 15.5px;
+  font-weight: 700;
+}
+.wl-features li span:last-child {
+  display: block;
+  margin-top: 1px;
+  font-size: 13.5px;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.68);
+}
+.wl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 28px;
+}
+.wl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 58px;
+  padding: 0 26px;
+  border-radius: 17px;
+  border: 1.5px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+  font-size: 17px;
+  font-weight: 700;
+}
+.wl-btn:active {
+  transform: scale(0.98);
+  background: rgba(255, 255, 255, 0.16);
+}
+.wl-btn-main {
+  border-color: #fff;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+}
+.wl-btn-main:active {
+  background: #e9edf5;
+}
+.wl-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 15px;
+  font-weight: 600;
+}
+.wl-foot {
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+@keyframes wl-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes wl-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes wl-float {
+  50% {
+    transform: translateY(-9px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wl-art,
+  .wl-art-ball,
+  .wl-main > * {
+    animation: none;
+  }
+}
+
+/* short screens: Safari with its toolbars, a laptop window */
+@media (max-height: 760px) {
+  .wl-root {
+    gap: 10px;
+    padding-top: max(16px, var(--safe-t));
+    padding-bottom: max(14px, var(--safe-b));
+  }
+  .wl-name {
+    font-size: clamp(42px, 6.2vw, 68px);
+  }
+  .wl-name::before {
+    margin-bottom: 14px;
+  }
+  .wl-features {
+    margin-top: 18px;
+    gap: 10px;
+  }
+  .wl-features li {
+    padding: 10px 13px;
+  }
+  .wl-actions {
+    margin-top: 20px;
+  }
+  .wl-art {
+    width: min(54vw, 96vh);
+  }
+}
+
+/* portrait: the drawing moves under the text */
+@media (max-aspect-ratio: 1 / 1) {
+  .wl-art {
+    width: 100vw;
+    opacity: 0.8;
+  }
+  .wl-main {
+    align-self: start;
+    margin-top: 6vh;
+    max-width: 700px;
+  }
+}
+
+/* phones */
+@media (max-width: 620px) {
+  .wl-root {
+    padding-left: max(20px, var(--safe-l));
+    padding-right: max(20px, var(--safe-r));
+  }
+  .wl-features {
+    grid-template-columns: 1fr;
+  }
+  .wl-actions,
+  .wl-btn {
+    width: 100%;
+  }
+  .wl-club span {
+    display: none;
+  }
+  .wl-art {
+    opacity: 0.3; /* the text runs over it on a phone */
+  }
+}

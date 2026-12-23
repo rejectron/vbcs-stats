@@ -1,7 +1,8 @@
 /* VBCS Stats — match statistics screen (#/match/:id). */
 import { html, raw, icon, on, openSheet, confirmDialog, chooseDialog, toast, fmtDate } from '../ui.js';
-import { t, addStrings, getLang } from '../i18n.js';
-import { matchScore, playerById, reopenMatch } from '../model.js';
+import { t, tn, addStrings, getLang } from '../i18n.js';
+import { matchScore, playerById, reopenMatch, matchPlayers } from '../model.js';
+import { openRoster } from './roster.js';
 import { matchStats } from '../stats.js';
 import { store } from '../store.js';
 import { exportMatch } from '../io.js';
@@ -41,6 +42,8 @@ addStrings({
     'ms.act.more': 'Plus d’actions',
     'ms.menu.edit': 'Modifier les infos du match',
     'ms.menu.edit.hint': 'Adversaire, date, lieu',
+    'ms.menu.roster': 'Joueuses du match…',
+    'ms.menu.roster.hint': '{n} joueuse présente|{n} joueuses présentes',
     'ms.menu.scores': 'Corriger les scores des sets…',
     'ms.menu.scores.hint': 'Et choisir les sets qui comptent dans les statistiques',
     'ms.menu.finish': 'Terminer le match…',
@@ -73,6 +76,8 @@ addStrings({
     'ms.act.more': 'More actions',
     'ms.menu.edit': 'Edit match info',
     'ms.menu.edit.hint': 'Opponent, date, place',
+    'ms.menu.roster': 'Players for this match…',
+    'ms.menu.roster.hint': '{n} player present|{n} players present',
     'ms.menu.scores': 'Correct the set scores…',
     'ms.menu.scores.hint': 'And choose which sets count in the statistics',
     'ms.menu.finish': 'Finish the match…',
@@ -285,12 +290,21 @@ export function mount(root, ctx) {
 
   const more = async () => {
     const options = [{ value: 'edit', label: t('ms.menu.edit'), hint: t('ms.menu.edit.hint') }];
+    options.push({ value: 'roster', label: t('ms.menu.roster'), hint: tn('ms.menu.roster.hint', matchPlayers(match).length) });
     if (match.sets.length) options.push({ value: 'scores', label: t('ms.menu.scores'), hint: t('ms.menu.scores.hint') });
     if (!match.done) options.push({ value: 'finish', label: t('ms.menu.finish'), hint: t('ms.menu.finish.hint') });
     if (match.done) options.push({ value: 'reopen', label: t('ms.menu.reopen'), hint: t('ms.menu.reopen.hint') });
     options.push({ value: 'delete', label: t('ms.menu.delete'), hint: t('ms.menu.delete.hint'), tone: 'danger' });
     const v = await chooseDialog({ title: `${usName(match)} – ${oppName(match)}`, options });
     if (v === 'edit') editInfo();
+    else if (v === 'roster') {
+      openRoster(match, {
+        onDone: async () => {
+          await store.saveMatch(match);
+          render();
+        },
+      });
+    }
     else if (v === 'scores' || v === 'finish') {
       openMatchScores(match, {
         finish: v === 'finish',

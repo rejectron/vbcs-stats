@@ -554,10 +554,6 @@
   display: grid;
   gap: 6px;
 }
-.st-about {
-  margin-top: 22px;
-  font-size: 13px;
-}
 
 @media (max-width: 900px) {
   .lu-body {
@@ -686,12 +682,132 @@
   margin-bottom: 6px;
   filter: drop-shadow(0 8px 18px rgba(15, 27, 45, 0.22));
 }
-.st-about {
+/* À propos: what the app is called, who made it, under which licence */
+.st-aboutcard {
+  grid-column: 1 / -1;
+}
+.st-about-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 16px;
+  margin-bottom: 16px;
 }
-.st-about img {
-  width: 34px;
-  height: 34px;
+.st-about-row img {
+  flex: none;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+}
+.st-about {
+  font-family: var(--font-round);
+  font-size: 19px;
+  font-weight: 750;
+  color: var(--ink);
+}
+.st-about-by {
+  margin-top: 2px;
+  color: var(--ink-2);
+}
+.st-about-by strong {
+  color: var(--ink);
+}
+.st-about-lic {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+/* ───────────── who is here today (roster.js) ───────────── */
+.lu-count {
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--us-soft);
+  color: var(--us);
+  font-size: 12.5px;
+  font-weight: 750;
+  letter-spacing: 0;
+}
+.tm-poolhint {
+  margin: -4px 0 12px;
+  font-size: 13.5px;
+}
+.ro-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 10px;
+}
+.ro-count {
+  font-family: var(--font-round);
+  font-size: 17px;
+  font-weight: 750;
+}
+.ro-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
+  gap: 8px;
+}
+.ro-chip {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  height: 54px;
+  padding: 0 12px 0 9px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 14px;
+  background: var(--surface-2);
+  color: var(--ink-3);
+  text-align: left;
+}
+.ro-num {
+  min-width: 26px;
+  text-align: center;
+  font-family: var(--font-round);
+  font-size: 22px;
+  font-weight: 800;
+}
+.ro-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 650;
+  text-decoration: line-through;
+}
+.ro-state {
+  font-size: 11.5px;
+  font-weight: 650;
+}
+.ro-chip.on {
+  border-style: solid;
+  border-color: var(--us);
+  background: var(--us-soft);
+  color: var(--ink);
+}
+.ro-chip.on .ro-num {
+  color: var(--us);
+}
+.ro-chip.on .ro-name {
+  text-decoration: none;
+}
+.ro-chip.on:not(.locked) .ro-state::after {
+  content: '✓';
+  color: var(--us);
+  font-size: 17px;
+  font-weight: 800;
+}
+.ro-chip.locked .ro-state {
+  color: var(--us);
+}
+.ro-chip:active {
+  transform: scale(0.98);
+}
+.ro-note {
+  min-height: 20px;
+  margin-top: 10px;
+  font-size: 14px;
+  font-weight: 650;
+  color: #8a5a00;
 }

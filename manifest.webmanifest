@@ -1,6 +1,6 @@
 {
-  "name": "VBCS Stats",
-  "short_name": "VBCS Stats",
+  "name": "Bloc-Notes",
+  "short_name": "Bloc-Notes",
   "description": "Suivi des matchs de volleyball point par point, statistiques par joueuse, hors ligne.",
   "start_url": "./",
   "scope": "./",

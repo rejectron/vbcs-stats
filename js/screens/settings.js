@@ -5,7 +5,9 @@ import { html, on, icon, toast, confirmDialog } from '../ui.js';
 import { loadDemo } from './home.js';
 import { offlineStatus, isStandalone, checkForUpdate, updateReady, applyUpdate } from '../offline.js';
 
-export const APP_VERSION = '1.2.0';
+import { APP_VERSION, APP_AUTHOR, APP_SOURCE } from '../appinfo.js';
+
+export { APP_VERSION }; // the number itself lives in appinfo.js
 
 addStrings({
   fr: {
@@ -30,7 +32,12 @@ addStrings({
     'set.demo.remove': 'Supprimer la démo',
     'set.demo.removed': 'Démo supprimée',
     'set.demo.remove.title': 'Supprimer les données de démonstration ?',
-    'set.about': 'VBCS Stats · version {v}',
+    'set.about.title': 'À propos',
+    'set.about': '{app} · version {v}',
+    'set.about.by': 'Conçue et développée par',
+    'set.about.license': 'Code sous licence MIT ; textes et visuels sous licence CC BY 4.0. Le logo appartient au Volleyball Club Sierre.',
+    'set.about.welcome': 'Revoir l’écran d’accueil',
+    'set.about.source': 'Code source et licences',
     'set.offline': 'Sans réseau',
     'set.offline.ready': 'Prête hors ligne : l’app et toutes vos données sont sur cette tablette. Aucun réseau n’est nécessaire pour suivre un match.',
     'set.offline.pending': 'Enregistrement de l’app sur la tablette en cours… Gardez la connexion encore un instant.',
@@ -67,7 +74,12 @@ addStrings({
     'set.demo.remove': 'Remove the demo',
     'set.demo.removed': 'Demo removed',
     'set.demo.remove.title': 'Remove the demo data?',
-    'set.about': 'VBCS Stats · version {v}',
+    'set.about.title': 'About',
+    'set.about': '{app} · version {v}',
+    'set.about.by': 'Designed and developed by',
+    'set.about.license': 'Code under the MIT licence; texts and visuals under CC BY 4.0. The logo belongs to Volleyball Club Sierre.',
+    'set.about.welcome': 'See the welcome screen again',
+    'set.about.source': 'Source code and licences',
     'set.offline': 'Without a network',
     'set.offline.ready': 'Ready offline: the app and all your data are on this tablet. No network is needed to track a match.',
     'set.offline.pending': 'Storing the app on the tablet… Keep the connection for a moment.',
@@ -161,8 +173,23 @@ export function mount(root, ctx) {
                 : html`<button class="btn btn-soft" type="button" data-act="demo-load">${icon('play', 18)}${t('set.demo.load')}</button>`}
             </div>
           </section>
+
+          <section class="card st-aboutcard">
+            <div class="card-title">${t('set.about.title')}</div>
+            <div class="st-about-row">
+              <img src="icons/club-logo.png" alt="" width="60" height="60">
+              <div class="grow">
+                <p class="st-about">${t('set.about', { v: APP_VERSION })}</p>
+                <p class="st-about-by">${t('set.about.by')} <strong>${APP_AUTHOR}</strong></p>
+                <p class="st-about-lic muted">${t('set.about.license')}</p>
+              </div>
+            </div>
+            <div class="row row-wrap">
+              <a class="btn btn-soft" href="#/welcome">${icon('info', 20)}${t('set.about.welcome')}</a>
+              <a class="btn btn-ghost" href="${APP_SOURCE}" target="_blank" rel="noopener">${t('set.about.source')}</a>
+            </div>
+          </section>
         </div>
-        <p class="st-about muted"><img src="icons/club-logo.png" alt="" width="34" height="34">${t('set.about', { v: APP_VERSION })}</p>
       </div>`;
   }
 

@@ -14,7 +14,7 @@ addStrings({
     'io.shared': 'Fichier prêt à être partagé',
     'io.downloaded': 'Fichier enregistré dans les téléchargements',
     'io.folder.saved': 'Enregistré dans le dossier « {folder} » : {file}',
-    'io.bad': 'Ce fichier n’est pas un export VBCS Stats.',
+    'io.bad': 'Ce fichier n’est pas un export {app}.',
     'io.newer': 'Ce fichier vient d’une version plus récente de l’app. Mettez l’app à jour puis réessayez.',
     'io.match.imported': 'Match importé : {name}',
     'io.team.imported': 'Équipe importée : {name}',
@@ -34,7 +34,7 @@ addStrings({
     'io.shared': 'File ready to share',
     'io.downloaded': 'File saved to downloads',
     'io.folder.saved': 'Saved in the folder “{folder}”: {file}',
-    'io.bad': 'This file is not a VBCS Stats export.',
+    'io.bad': 'This file is not a {app} export.',
     'io.newer': 'This file comes from a newer version of the app. Update the app and try again.',
     'io.match.imported': 'Match imported: {name}',
     'io.team.imported': 'Team imported: {name}',
@@ -183,6 +183,7 @@ function isTeam(tm) {
 export function remapPlayers(match, map) {
   const m = (id) => map.get(id) || id;
   for (const p of match.team.players) p.id = m(p.id);
+  if (Array.isArray(match.roster)) match.roster = [...new Set(match.roster.map(m))];
   for (const set of match.sets) {
     if (set.lineup) set.lineup = set.lineup.map(m);
     if (set.liberos) set.liberos = set.liberos.map(m);
